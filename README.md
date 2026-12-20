@@ -30,9 +30,9 @@ You can reopen the window from the tray: **Open visualizer window**.
 A transparent sphere that floats on top of your other windows. Only the sphere itself is clickable; everything around it clicks through to whatever is behind.
 
 - **Play with it:** grab the sphere and drag. The lines stretch out to your cursor and snap back with a jiggle when you let go. Flick it to send it spinning.
-- **Pin in place (on by default):** you can stretch and spin it, but it stays put and shows no menu. Press **Ctrl+Alt+P** (works anywhere) or use the tray to unpin it.
+- **Pin in place (on by default):** you can stretch and spin it, but it stays put, scrolling doesn't resize it, and it shows no menu. Press **Ctrl+Alt+P** (works anywhere) or use the tray to unpin it.
 - **Move it (when unpinned):** keep pulling past the stretch and the sphere breaks loose and follows your cursor; it stays where you let go. When unpinned, hovering it also shows a small toolbar (move, style, size, click-through, settings, open window, hide).
-- **Resize:** scroll over the sphere, use the *Widget size* slider in Settings, or tray → *Widget size*.
+- **Resize:** use the *Widget size* slider in Settings or tray → *Widget size*, or (when unpinned) scroll over the sphere.
 - **Click-through:** makes the widget completely unclickable so you can work underneath it. Turn it on/off with **Ctrl+Alt+L**, the tray, or Settings.
 - **Hide / show:** tray → *Show desktop widget*.
 

@@ -170,6 +170,7 @@ export class Stage {
     this.spin.idleSpeed = s.spinSpeed;
     this.spin.stretchiness = s.stretch;
     this.spin.canMove = !s.pinned;
+    this.spin.canZoom = !s.pinned;
     // Response curve: gentle at the low end (0 → a few % is subtle), the default
     // (35 %) unchanged, up to about 1.7× at 100 %.
     this.glow = 0.35 * (s.glow / 0.35) ** 1.5;

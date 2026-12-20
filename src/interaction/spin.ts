@@ -50,6 +50,8 @@ export class SpinController {
   stretchiness = 1;
   /** False = pinned: pulling stretches and spins but never moves the sphere. */
   canMove = true;
+  /** False = pinned: scrolling neither zooms nor resizes the widget. */
+  canZoom = true;
   /**
    * Grabbed surface directions and current pulls, in the target's object space.
    * Slot 0 is the main pointer; the others are extra fingers.
@@ -285,6 +287,7 @@ export class SpinController {
 
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
+    if (!this.canZoom) return;
     if (this.callbacks.onWheel) {
       this.callbacks.onWheel(e.deltaY);
       return;
