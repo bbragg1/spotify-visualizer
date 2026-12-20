@@ -715,47 +715,90 @@ function selfTest(dir) {
         }
         await new Promise((r) => setTimeout(r, 500));
         // Defaults + presets: drive the real buttons and read back the settings.
+        await settingsWin.webContents.executeJavaScript(
+          "localStorage.removeItem('sv.presets'); localStorage.removeItem('sv.personalDefault'); localStorage.removeItem('sv.settingsCollapsed');",
+        );
+        settingsWin.webContents.reload();
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 250));
+          const ok = await settingsWin.webContents
+            .executeJavaScript('document.querySelectorAll("#look .row").length > 3 && !!document.querySelector("#presets input")')
+            .catch(() => false);
+          if (ok) break;
+        }
         report.presetsTest = await settingsWin.webContents
           .executeJavaScript(
             `(async () => {
+              window.confirm = () => true;
               const wait = (ms) => new Promise((r) => setTimeout(r, ms));
               const get = () => JSON.parse(localStorage.getItem('sv.visual') || '{}');
-              const setSlider = (i, v) => {
-                const el = document.querySelectorAll('#look input[type=range]')[i];
+              const setGlow = (v) => {
+                const el = document.querySelectorAll('#look input[type=range]')[0];
                 el.value = String(v);
                 el.dispatchEvent(new Event('input'));
               };
+              const btn = (text) => [...document.querySelectorAll('#presets button')].find((b) => b.textContent === text);
+              const options = () => [...document.querySelectorAll('#preset-select option')].map((o) => o.textContent);
               const out = {};
-              localStorage.removeItem('sv.presets');
-              localStorage.removeItem('sv.personalDefault');
-              const v0 = get();
-              out.pinnedBefore = v0.pinned;
-              setSlider(0, 0.2); // glow 20 %
+              // Personal default.
+              setGlow(0.2);
               await wait(50);
               document.getElementById('save-default').click();
-              setSlider(0, 0.9);
+              setGlow(0.9);
               await wait(50);
               document.getElementById('reset-default').click();
               await wait(50);
               out.glowAfterResetToMyDefault = get().glow;
-              // Preset slot 1: name it, save, change something, load it back.
-              const row = document.querySelectorAll('.preset')[0];
-              row.querySelector('input').value = 'Chill';
-              row.querySelector('.save').click();
+              // No presets yet: a name box and "Save current as preset", no dropdown.
+              out.emptyState = !document.getElementById('preset-select') && !!btn('Save current as preset');
+              document.querySelector('#presets input').value = 'Chill';
+              btn('Save current as preset').click();
               await wait(50);
-              setSlider(0, 0.75);
+              out.afterFirstSave = options();
+              // Change something: the preset is no longer "in use"; Load brings it back.
+              setGlow(0.75);
+              await wait(80);
+              out.loadEnabledAfterChange = !btn('Load')?.disabled;
+              btn('Load').click();
+              await wait(80);
+              out.glowAfterLoad = get().glow;
+              // Save as new.
+              const sel = document.getElementById('preset-select');
+              sel.value = 'new';
+              sel.dispatchEvent(new Event('change'));
+              await wait(30);
+              setGlow(0.5);
+              await wait(30);
+              document.querySelector('#presets input').value = 'Bright';
+              btn('Save').click();
+              await wait(80);
+              out.afterSecondSave = options();
+              out.selectedAfterSave = document.getElementById('preset-select').selectedOptions[0].textContent;
+              // Rename, then delete.
+              btn('Rename').click();
+              await wait(30);
+              document.querySelector('#presets input').value = 'Bright 2';
+              btn('Save name').click();
               await wait(50);
-              document.querySelectorAll('.preset')[0].querySelector('.load').click();
+              out.afterRename = options();
+              btn('Delete').click();
               await wait(50);
-              out.glowAfterLoadPreset = get().glow;
-              out.presetName = document.querySelectorAll('.preset')[0].querySelector('input').value;
-              out.slots = document.querySelectorAll('.preset').length;
+              out.afterDelete = options();
               out.pinnedAfter = get().pinned;
-              out.status = document.getElementById('status').textContent;
+              // Collapse "Reactivity".
+              const sec = document.querySelector('section[data-key=reactivity]');
+              sec.querySelector('.sec-toggle').click();
+              out.reactivityCollapsed = sec.classList.contains('collapsed') && getComputedStyle(sec.querySelector('#reactivity')).display === 'none';
+              out.collapsedRemembered = localStorage.getItem('sv.settingsCollapsed');
+              sec.querySelector('.sec-toggle').click();
+              // Leave a preset selected for the screenshot.
+              document.querySelector('#presets input') || null;
               return out;
             })()`,
           )
           .catch((e) => ({ error: String(e) }));
+        await new Promise((r) => setTimeout(r, 300));
+        fs.writeFileSync(path.join(dir, 'settings-presets.png'), (await settingsWin.webContents.capturePage()).toPNG());
         report.settingsWidgetSize = await settingsWin.webContents
           .executeJavaScript('document.getElementById("widget-size-value").textContent')
           .catch(() => null);

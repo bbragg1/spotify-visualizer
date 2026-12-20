@@ -144,15 +144,13 @@ footer .defaults {
   flex-wrap: wrap;
   gap: 8px;
 }
-footer .defaults button,
-.preset button {
+footer .defaults button {
   padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.04);
 }
-footer .defaults button:hover:not(:disabled),
-.preset button:hover:not(:disabled) {
+footer .defaults button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.09);
 }
 #save-default {
@@ -176,39 +174,86 @@ button:disabled {
 
 #presets {
   display: grid;
-  gap: 6px;
+  gap: 8px;
+  padding-bottom: 8px;
 }
-.preset {
+#preset-select {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.preset-actions {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
-.preset .num {
-  width: 14px;
-  font-size: 11px;
-  color: #6d7a8e;
-  text-align: right;
-}
-.preset input {
-  flex: 1;
+.preset-actions input {
+  flex: 1 1 150px;
   min-width: 0;
-  padding: 6px 9px;
+  padding: 7px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #0f1524;
   color: inherit;
   font: inherit;
   font-size: 13px;
 }
-.preset.empty input {
-  color: #6d7a8e;
+.preset-actions button {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12.5px;
 }
-.preset button {
-  padding: 5px 11px;
+.preset-actions button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+}
+.preset-actions button.primary {
+  border-color: rgba(63, 216, 255, 0.55);
+  background: rgba(63, 216, 255, 0.12);
+}
+.preset-actions button.danger:hover {
+  border-color: rgba(255, 110, 110, 0.6);
+  background: rgba(255, 110, 110, 0.12);
+}
+#presets .note {
+  margin: 0;
+}
+
+/* ---------- collapsible sections ---------- */
+
+h2 .sec-toggle {
+  all: unset;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+h2 .sec-toggle:hover {
+  color: #a9c2e2;
+}
+h2 .sec-toggle:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+h2 .chev {
   font-size: 12px;
+  transition: transform 0.15s;
 }
-.preset .clear {
-  padding: 5px 8px;
+section.collapsed h2 {
+  margin-bottom: 4px;
+}
+section.collapsed h2 .chev {
+  transform: rotate(-90deg);
+}
+section.collapsed > :not(h2) {
+  display: none !important;
 }
 
 /* ---------- preview ---------- */

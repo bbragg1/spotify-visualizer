@@ -116,6 +116,29 @@ const particles = $<HTMLInputElement>('particles');
 particles.addEventListener('change', () => updateSettings({ particles: particles.checked }));
 const pinned = $<HTMLInputElement>('pinned');
 pinned.addEventListener('change', () => updateSettings({ pinned: pinned.checked }));
+// ---------- collapsible sections (remembered) ----------
+
+const COLLAPSED_KEY = 'sv.settingsCollapsed';
+const collapsed = new Set<string>(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]') as string[]);
+for (const section of document.querySelectorAll<HTMLElement>('#panel section[data-key]')) {
+  const key = section.dataset.key!;
+  const h2 = section.querySelector('h2')!;
+  const toggle = el<HTMLButtonElement>('button', { className: 'sec-toggle', type: 'button' }, el('span', { textContent: h2.textContent ?? '' }), el('span', { className: 'chev', textContent: '▾' }));
+  h2.replaceChildren(toggle);
+  const apply = () => {
+    const isClosed = collapsed.has(key);
+    section.classList.toggle('collapsed', isClosed);
+    toggle.setAttribute('aria-expanded', String(!isClosed));
+  };
+  toggle.addEventListener('click', () => {
+    if (collapsed.has(key)) collapsed.delete(key);
+    else collapsed.add(key);
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed]));
+    apply();
+  });
+  apply();
+}
+
 // ---------- defaults ----------
 
 const status = $('status');
@@ -150,59 +173,139 @@ $('reset').addEventListener('click', () => {
   say('Factory settings restored.');
 });
 
-// ---------- presets ----------
+// ---------- presets: dropdown of saved presets + "save as new" ----------
 
 const presetHost = $('presets');
+/** Selected slot index, or 'new' while naming a new preset. */
+let selected: number | 'new' | null = null;
+let renaming = false;
+
+const sameLook = (a: object, b: object) => {
+  const norm = (o: object) => JSON.stringify(Object.entries(o).filter(([k]) => k !== 'pinned').sort());
+  return norm(a) === norm(b);
+};
+
+function el<T extends HTMLElement = HTMLElement>(tag: string, props: Record<string, unknown> = {}, ...kids: Node[]): T {
+  const e = Object.assign(document.createElement(tag), props) as T;
+  e.append(...kids);
+  return e;
+}
+
+/** A name box + Save / Cancel, used for "save as new" and for renaming. */
+function nameForm(value: string, placeholder: string, saveLabel: string, onSave: (name: string) => void, onCancel?: () => void) {
+  const input = el<HTMLInputElement>('input', { type: 'text', maxLength: 40, spellcheck: false, value, placeholder });
+  const save = el<HTMLButtonElement>('button', { className: 'primary', textContent: saveLabel });
+  save.addEventListener('click', () => onSave(input.value));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') save.click();
+    if (e.key === 'Escape') onCancel?.();
+  });
+  const row = el('div', { className: 'preset-actions' }, input, save);
+  if (onCancel) {
+    const cancel = el<HTMLButtonElement>('button', { textContent: 'Cancel' });
+    cancel.addEventListener('click', onCancel);
+    row.append(cancel);
+  }
+  requestAnimationFrame(() => input.focus());
+  return row;
+}
+
 function renderPresets() {
   const presets = loadPresets();
-  presetHost.replaceChildren(
-    ...presets.map((p, i) => {
-      const row = document.createElement('div');
-      row.className = `preset${p ? '' : ' empty'}`;
-      row.innerHTML = `
-        <span class="num">${i + 1}</span>
-        <input type="text" maxlength="40" spellcheck="false" />
-        <button class="load" title="Load this preset">Load</button>
-        <button class="save" title="Save the current settings here">${p ? 'Overwrite' : 'Save'}</button>
-        <button class="clear" title="Delete this preset">✕</button>`;
-      const name = row.querySelector('input')!;
-      const load = row.querySelector<HTMLButtonElement>('.load')!;
-      const save = row.querySelector<HTMLButtonElement>('.save')!;
-      const clear = row.querySelector<HTMLButtonElement>('.clear')!;
-      name.value = p?.name ?? '';
-      name.placeholder = p ? `Preset ${i + 1}` : `Empty: type a name, then Save`;
-      load.disabled = !p;
-      clear.disabled = !p;
-      // Renaming a saved preset sticks as soon as you leave the box or press Enter.
-      name.addEventListener('change', () => {
-        if (p) renamePreset(i, name.value);
-      });
-      name.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') (p ? name.blur() : save.click());
-      });
-      load.addEventListener('click', () => {
-        const cur = loadPresets()[i];
-        if (!cur) return;
-        applyLook(cur.settings);
-        say(`Loaded "${cur.name}".`);
-      });
-      save.addEventListener('click', () => {
-        if (p && !confirm(`Overwrite "${p.name}" with the current settings?`)) return;
-        savePreset(i, name.value, loadSettings());
+  const filled = presets.flatMap((p, i) => (p ? [{ ...p, slot: i }] : []));
+  const free = presets.findIndex((p) => !p);
+  const current = loadSettings();
+  if (selected === 'new' && free < 0) selected = null;
+  if (typeof selected === 'number' && !presets[selected]) selected = null;
+  if (selected === null && filled.length) selected = filled[0].slot; // default: the first preset
+
+  const saveNew = (name: string) => {
+    savePreset(free, name, loadSettings());
+    selected = free;
+    renaming = false;
+    renderPresets();
+    say(`Saved "${loadPresets()[free]?.name}".`);
+  };
+
+  // No presets yet: just a way to save the first one.
+  if (!filled.length) {
+    presetHost.replaceChildren(
+      el('p', { className: 'note', textContent: 'Save the current look and reactivity as a preset to switch back to it any time (up to 8).' }),
+      nameForm('', 'Preset 1', 'Save current as preset', saveNew),
+    );
+    return;
+  }
+
+  const select = el<HTMLSelectElement>('select', { id: 'preset-select', title: 'Your presets' });
+  for (const p of filled) {
+    select.add(new Option(`${p.name}${sameLook(p.settings, current) ? '  · in use' : ''}`, String(p.slot)));
+  }
+  const sep = new Option('──────────', '');
+  sep.disabled = true;
+  select.add(sep);
+  const add = new Option(free >= 0 ? '＋ Save as new preset…' : 'All 8 presets used: overwrite or delete one', 'new');
+  add.disabled = free < 0;
+  select.add(add);
+  select.value = String(selected);
+  select.addEventListener('change', () => {
+    selected = select.value === 'new' ? 'new' : Number(select.value);
+    renaming = false;
+    renderPresets();
+  });
+
+  let actions: HTMLElement;
+  if (selected === 'new') {
+    const back = filled[0].slot;
+    actions = nameForm('', `Preset ${free + 1}`, 'Save', saveNew, () => {
+      selected = back;
+      renderPresets();
+    });
+  } else {
+    const slot = selected as number;
+    const p = presets[slot]!;
+    if (renaming) {
+      actions = nameForm(p.name, `Preset ${slot + 1}`, 'Save name', (name) => {
+        renamePreset(slot, name);
+        renaming = false;
         renderPresets();
-        say(`Saved to slot ${i + 1}.`);
+      }, () => {
+        renaming = false;
+        renderPresets();
       });
-      clear.addEventListener('click', () => {
-        if (!p || !confirm(`Delete "${p.name}"?`)) return;
-        clearPreset(i);
+    } else {
+      const inUse = sameLook(p.settings, current);
+      const load = el<HTMLButtonElement>('button', { className: 'primary', textContent: inUse ? 'In use' : 'Load', disabled: inUse, title: 'Switch the sphere to this preset' });
+      const overwrite = el<HTMLButtonElement>('button', { textContent: 'Overwrite', disabled: inUse, title: 'Replace this preset with the current settings' });
+      const rename = el<HTMLButtonElement>('button', { textContent: 'Rename' });
+      const del = el<HTMLButtonElement>('button', { className: 'danger', textContent: 'Delete' });
+      load.addEventListener('click', () => {
+        applyLook(p.settings);
+        say(`Loaded "${p.name}".`);
+      });
+      overwrite.addEventListener('click', () => {
+        if (!confirm(`Overwrite "${p.name}" with the current settings?`)) return;
+        savePreset(slot, p.name, loadSettings());
+        renderPresets();
+        say(`Updated "${p.name}".`);
+      });
+      rename.addEventListener('click', () => {
+        renaming = true;
+        renderPresets();
+      });
+      del.addEventListener('click', () => {
+        if (!confirm(`Delete "${p.name}"?`)) return;
+        clearPreset(slot);
+        selected = null;
         renderPresets();
         say(`Deleted "${p.name}".`);
       });
-      return row;
-    }),
-  );
+      actions = el('div', { className: 'preset-actions' }, load, overwrite, rename, del);
+    }
+  }
+  presetHost.replaceChildren(select, actions);
 }
 renderPresets();
+
 // Presets/default saved from another settings window.
 window.addEventListener('storage', (e) => {
   if (e.key === 'sv.presets') renderPresets();
@@ -238,6 +341,7 @@ showSettings(initial);
 onSettingsChange((s) => {
   stage.applySettings(s);
   showSettings(s);
+  if (selected !== 'new' && !renaming) renderPresets(); // refresh the "in use" markers
 });
 
 // Colors follow the album playing in the main window/widget.

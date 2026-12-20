@@ -10,12 +10,17 @@
       <h1>Sphere settings</h1>
       <p class="sub">Changes apply instantly everywhere the sphere is open.</p>
 
-      <section>
+      <section data-key="presets">
+        <h2>Presets</h2>
+        <div id="presets"></div>
+      </section>
+
+      <section data-key="reactivity">
         <h2>Reactivity</h2>
         <div id="reactivity"></div>
       </section>
 
-      <section>
+      <section data-key="look">
         <h2>Look</h2>
         <div id="look"></div>
         <div class="row">
@@ -39,13 +44,7 @@
         </label>
       </section>
 
-      <section>
-        <h2>Presets</h2>
-        <p class="note">Save the current look and reactivity to a slot, then load it any time.</p>
-        <div id="presets"></div>
-      </section>
-
-      <section id="desktop-section" hidden>
+      <section id="desktop-section" data-key="desktop" hidden>
         <h2>Desktop widget</h2>
         <label class="row check">
           <span class="label">Show corner widget</span>

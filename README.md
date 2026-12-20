@@ -43,10 +43,10 @@ Tray → **Settings…** (or `C` in the visualizer window). Everything applies i
 - **Reactivity:** how strongly the sphere reacts to bass, mids, treble, beat kicks and wobble, or all of them at once with *All reactivity*.
 - **Look:** glow, opacity, line thickness, spin speed, stretchiness, line style (spiral or rings), number of rings, particles, pin in place.
 - **Desktop widget:** show/hide, click-through, widget size, screensaver delay.
-- **Presets:** 8 slots. Name one, press **Save** to store the current look and reactivity, **Load** to bring it back.
+- **Presets** (top of the window): save the current look and reactivity under a name, up to 8. Pick one from the dropdown to **Load**, **Overwrite**, **Rename** or **Delete** it; the one matching the sphere right now is marked *in use*. Choose **＋ Save as new preset…** in the dropdown to add another.
 - **Your default:** **Save as my default** remembers the current settings; **Reset to my default** returns to them any time. **Restore factory settings** goes back to how the app shipped (your default and presets are kept).
 
-Presets and defaults don't change *Pin in place*. Double-click any slider to reset just that one.
+Presets and defaults don't change *Pin in place*. Double-click any slider to reset just that one. Click a section title (Presets, Reactivity, Look, Desktop widget) to collapse or expand it.
 
 ### Screensaver
 
