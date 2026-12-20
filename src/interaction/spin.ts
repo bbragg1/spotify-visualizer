@@ -1,4 +1,5 @@
 import { Object3D, PerspectiveCamera, Plane, Quaternion, Ray, Raycaster, Sphere, Vector2, Vector3 } from 'three';
+import { GRAB_SLOTS } from '../visualizers/sphere/material';
 
 const MAX_SPEED = 14; // rad/s
 const FRICTION = 0.55; // how quickly a flick eases back to the idle spin (1/s)
@@ -37,6 +38,10 @@ type State = 'idle' | 'grab' | 'spin' | 'move';
  * with stretches the lines (springing back on release). Flick to throw it.
  * Keep pulling past the stretch and it breaks loose and follows the cursor
  * (moving the widget window / the sphere). Clicking off the sphere rotates.
+ *
+ * Touch: every extra finger on the sphere grabs its own point and stretches it
+ * toward that finger. While several fingers hold on, the sphere stays put
+ * (no spin, no breaking loose) so each one stretches its own spot.
  */
 export class SpinController {
   /** Multiplier for the slow idle spin (settings). */
@@ -45,9 +50,24 @@ export class SpinController {
   stretchiness = 1;
   /** False = pinned: pulling stretches and spins but never moves the sphere. */
   canMove = true;
-  /** Grabbed surface direction and current pull, in the target's object space. */
-  readonly grabDir = new Vector3(0, 0, 1);
-  readonly grabPull = new Vector3();
+  /**
+   * Grabbed surface directions and current pulls, in the target's object space.
+   * Slot 0 is the main pointer; the others are extra fingers.
+   */
+  readonly grabDirs = Array.from({ length: GRAB_SLOTS }, () => new Vector3(0, 0, 1));
+  readonly grabPulls = Array.from({ length: GRAB_SLOTS }, () => new Vector3());
+  private readonly pullVels = Array.from({ length: GRAB_SLOTS }, () => new Vector3());
+  /** Extra fingers holding the sphere: pointerId → its slot and position. */
+  private readonly extras = new Map<number, { slot: number; ndc: Vector2 }>();
+  private get grabDir() {
+    return this.grabDirs[0];
+  }
+  private get grabPull() {
+    return this.grabPulls[0];
+  }
+  private get pullVel() {
+    return this.pullVels[0];
+  }
 
   private state: State = 'idle';
   private pointerId = -1;
@@ -65,7 +85,6 @@ export class SpinController {
   private readonly moveTarget = new Vector2();
   private readonly ndc = new Vector2();
   private readonly velocity = new Vector3(); // axis * rad/s, world space
-  private readonly pullVel = new Vector3();
   private zoomTarget: number;
 
   private readonly raycaster = new Raycaster();
@@ -138,21 +157,25 @@ export class SpinController {
     this.target.quaternion.premultiply(this.q);
   }
 
-  private setNdc(e: PointerEvent) {
+  private setNdc(e: PointerEvent, out = this.ndc) {
     const r = this.el.getBoundingClientRect();
-    this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    out.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   }
 
   /** Where the pointer ray hits the (undisplaced) sphere, or null. */
-  private raycastSphere(): Vector3 | null {
-    this.raycaster.setFromCamera(this.ndc, this.camera);
+  private raycastSphere(ndc = this.ndc): Vector3 | null {
+    this.raycaster.setFromCamera(ndc, this.camera);
     this.target.getWorldPosition(this.sphere.center);
     this.sphere.radius = this.target.getWorldScale(this.instant).x * 1.02;
     return (this.raycaster.ray as Ray).intersectSphere(this.sphere, this.hit);
   }
 
   private onDown = (e: PointerEvent) => {
-    if (this.state !== 'idle' || e.button !== 0) return;
+    if (e.button !== 0) return;
+    if (this.state !== 'idle') {
+      this.addFinger(e);
+      return;
+    }
     this.pointerId = e.pointerId;
     this.el.setPointerCapture(e.pointerId);
     this.el.style.cursor = 'grabbing';
@@ -182,7 +205,31 @@ export class SpinController {
     }
   };
 
+  /** Another finger touched down while the first is still holding on. */
+  private addFinger(e: PointerEvent) {
+    if (this.state === 'move' || this.extras.size >= GRAB_SLOTS - 1) return;
+    const ndc = new Vector2();
+    this.setNdc(e, ndc);
+    const hit = this.raycastSphere(ndc);
+    if (!hit) return;
+    const used = new Set([...this.extras.values()].map((x) => x.slot));
+    let slot = 1;
+    while (used.has(slot)) slot++;
+    this.grabDirs[slot].copy(this.target.worldToLocal(hit.clone())).normalize();
+    this.grabPulls[slot].set(0, 0, 0);
+    this.pullVels[slot].set(0, 0, 0);
+    this.extras.set(e.pointerId, { slot, ndc });
+    this.el.setPointerCapture(e.pointerId);
+    clearTimeout(this.holdTimer); // two fingers down: stretching, not moving
+    this.velocity.set(0, 0, 0);
+  }
+
   private onMove = (e: PointerEvent) => {
+    const extra = this.extras.get(e.pointerId);
+    if (extra) {
+      this.setNdc(e, extra.ndc);
+      return;
+    }
     if (this.state === 'idle' || e.pointerId !== this.pointerId) return;
     const now = performance.now();
     if (Math.hypot(e.screenX - this.downX, e.screenY - this.downY) > HOLD_SLOP_PX) clearTimeout(this.holdTimer);
@@ -212,6 +259,11 @@ export class SpinController {
   };
 
   private onUp = (e: PointerEvent) => {
+    if (this.extras.delete(e.pointerId)) {
+      // That finger's stretch springs back on its own.
+      if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
+      return;
+    }
     if (e.pointerId !== this.pointerId) return;
     clearTimeout(this.holdTimer);
     const was = this.state;
@@ -251,19 +303,29 @@ export class SpinController {
       this.moveCur.lerp(this.moveTarget, 1 - Math.exp(-dt * MOVE_EASE));
       if (before.distanceToSquared(this.moveCur) > 0.01) this.callbacks.onMove?.(this.moveCur.x, this.moveCur.y);
     }
-    if (this.state === 'grab') {
-      this.updateGrab(dt);
-    } else {
-      // Stretch springs back with a little jiggle.
-      this.pullVel.addScaledVector(this.grabPull, -SPRING_K * dt).multiplyScalar(Math.exp(-SPRING_C * dt));
-      this.grabPull.addScaledVector(this.pullVel, dt);
-      if (this.grabPull.lengthSq() < 1e-8 && this.pullVel.lengthSq() < 1e-6) {
-        this.grabPull.set(0, 0, 0);
-        this.pullVel.set(0, 0, 0);
+    if (this.state === 'grab') this.updateGrab(dt);
+    const held = new Set([...this.extras.values()].map((x) => x.slot));
+    if (this.state === 'grab') held.add(0);
+    for (const [, x] of this.extras) {
+      if (this.pullToward(x.slot, x.ndc)) this.stretch(x.slot, dt);
+    }
+    for (let i = 0; i < GRAB_SLOTS; i++) {
+      if (held.has(i)) continue;
+      // Let go: the stretch springs back with a little jiggle.
+      const pull = this.grabPulls[i];
+      const vel = this.pullVels[i];
+      vel.addScaledVector(pull, -SPRING_K * dt).multiplyScalar(Math.exp(-SPRING_C * dt));
+      pull.addScaledVector(vel, dt);
+      if (pull.lengthSq() < 1e-8 && vel.lengthSq() < 1e-6) {
+        pull.set(0, 0, 0);
+        vel.set(0, 0, 0);
       }
     }
 
-    if (this.state === 'idle' || this.state === 'move') {
+    if (this.extras.size > 0) {
+      // Fingers are holding the sphere still.
+      this.velocity.set(0, 0, 0);
+    } else if (this.state === 'idle' || this.state === 'move') {
       // Momentum decays toward the slow idle spin.
       this.instant.copy(IDLE_SPIN).multiplyScalar(this.idleSpeed);
       this.velocity.lerp(this.instant, 1 - Math.exp(-dt * FRICTION));
@@ -280,16 +342,44 @@ export class SpinController {
     this.camera.position.z = z + (this.zoomTarget - z) * (1 - Math.exp(-dt * 8));
   }
 
-  private updateGrab(dt: number) {
-    // Grabbed point in world space, and the cursor on a camera-facing plane through it.
+  /**
+   * World-space pull from grabbed point `slot` to the pointer at `ndc`, into
+   * this.pullWorld (and the grabbed point into this.grabWorld). False if the
+   * pointer ray misses the drag plane.
+   */
+  private pullToward(slot: number, ndc: Vector2): boolean {
     this.target.getWorldPosition(this.center);
-    this.grabWorld.copy(this.grabDir);
+    this.grabWorld.copy(this.grabDirs[slot]);
     this.target.localToWorld(this.grabWorld);
     this.camera.getWorldDirection(this.camDir).negate();
     this.plane.setFromNormalAndCoplanarPoint(this.camDir, this.grabWorld);
-    this.raycaster.setFromCamera(this.ndc, this.camera);
-    if (!this.raycaster.ray.intersectPlane(this.plane, this.cursorWorld)) return;
+    this.raycaster.setFromCamera(ndc, this.camera);
+    if (!this.raycaster.ray.intersectPlane(this.plane, this.cursorWorld)) return false;
     this.pullWorld.subVectors(this.cursorWorld, this.grabWorld);
+    return true;
+  }
+
+  /** Stretch slot's surface along this.pullWorld so its lines reach the pointer (object space, capped). */
+  private stretch(slot: number, dt: number) {
+    const scale = this.target.getWorldScale(this.hit).x;
+    this.target.getWorldQuaternion(this.qInv).invert();
+    this.instant.copy(this.pullWorld).applyQuaternion(this.qInv).divideScalar(scale);
+    const len = this.instant.length();
+    const cap = this.canMove ? MAX_STRETCH : PINNED_MAX_STRETCH;
+    if (len > 1e-6) this.instant.multiplyScalar(Math.min(len * this.stretchiness, cap) / len);
+    this.grabPulls[slot].lerp(this.instant, 1 - Math.exp(-dt * 40));
+    // Release velocity for the spring = how the stretch was moving.
+    this.pullVels[slot].set(0, 0, 0);
+  }
+
+  private updateGrab(dt: number) {
+    if (!this.pullToward(0, this.ndc)) return;
+
+    // Several fingers on it: no spinning or breaking loose, just stretching.
+    if (this.extras.size > 0) {
+      this.stretch(0, dt);
+      return;
+    }
 
     // Pulled past the threshold: break loose. The sphere's center is the
     // handle, so the whole sphere zips over and settles under the cursor.
@@ -314,17 +404,8 @@ export class SpinController {
       this.axis.copy(this.velocity).divideScalar(speed);
       this.rotate(this.axis, speed * dt);
     }
-
-    // What's left over stretches the surface so the grabbed lines reach the
-    // cursor (object space; capped only as a safety net).
-    this.target.getWorldQuaternion(this.qInv).invert();
-    this.instant.copy(this.pullWorld).applyQuaternion(this.qInv).divideScalar(scale);
-    const len = this.instant.length();
-    const cap = this.canMove ? MAX_STRETCH : PINNED_MAX_STRETCH;
-    if (len > 1e-6) this.instant.multiplyScalar(Math.min(len * this.stretchiness, cap) / len);
-    this.grabPull.lerp(this.instant, 1 - Math.exp(-dt * 40));
-    // Release velocity for the spring = how the stretch was moving.
-    this.pullVel.set(0, 0, 0);
+    // What's left over stretches the surface so the grabbed lines reach the cursor.
+    this.stretch(0, dt);
   }
 
   dispose(): void {

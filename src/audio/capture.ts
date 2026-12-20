@@ -63,6 +63,8 @@ export class AudioCapture {
 
   /** Phones: listen to the room. Processing off, so music isn't filtered out as "noise". */
   private acquireMicrophone(): Promise<MediaStream> {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'play-and-record';
     return navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
@@ -111,6 +113,9 @@ export class AudioCapture {
    */
   startDemo(): void {
     this.stop();
+    // iPhone: an "ambient" audio session mixes with other apps instead of pausing their music.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'ambient';
     const ctx = new AudioContext();
     this.ctx = ctx;
     const analyser = ctx.createAnalyser();

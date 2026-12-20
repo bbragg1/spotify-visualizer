@@ -225,7 +225,7 @@ export class Stage {
     this.sphere.update(audio, dt, time);
     this.spin.update(dt);
     if (this.testPull) this.spin.holdPull(this.testPull);
-    this.sphere.setGrab(this.spin.grabDir, this.spin.grabPull);
+    this.sphere.setGrab(this.spin.grabDirs, this.spin.grabPulls);
     this.updateGlowMask();
     this.bloom.strength = (0.55 + (0.25 * audio.energy + 0.2 * audio.beat * this.beatGain) * this.activity) * this.glow;
     this.composer.render(dt);

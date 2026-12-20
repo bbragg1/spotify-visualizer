@@ -2,6 +2,9 @@ import { AdditiveBlending, Color, DoubleSide, ShaderMaterial, Vector2, Vector3 }
 import { BAND_NAMES, SPECTRUM_SIZE } from '../../audio/bands';
 import { PALETTE_SLOTS, PATCH_ANCHORS } from '../../color/palette';
 
+/** How many points can be grabbed and stretched at once (one per finger). */
+export const GRAB_SLOTS = 4;
+
 /** Uniforms shared by every material in the sphere (one object, mutated each frame). */
 export function createSharedUniforms() {
   return {
@@ -140,8 +143,8 @@ float shapeLvl(float v) {
 const LINE_VERTEX = /* glsl */ `
 ${COMMON}
 ${NOISE}
-uniform vec3 uGrabDir;
-uniform vec3 uGrabPull;
+uniform vec3 uGrabDir[${GRAB_SLOTS}];
+uniform vec3 uGrabPull[${GRAB_SLOTS}];
 uniform vec2 uResolution;
 uniform float uLineWidth;
 attribute vec3 iStart;
@@ -193,12 +196,17 @@ vec3 displace(vec3 n, float line, out float glow) {
   }
   vec3 p = n * uRadius * (1.0 + disp);
 
-  // Elastic stretch: a soft cone around the grabbed point follows the cursor.
-  float ang = acos(clamp(dot(n, uGrabDir), -1.0, 1.0));
-  float w = exp(-ang * ang / 0.3);
-  p += uGrabPull * w;
+  // Elastic stretch: a soft cone around each grabbed point (one per finger)
+  // follows its pointer.
+  float grabGlow = 0.0;
+  for (int i = 0; i < ${GRAB_SLOTS}; i++) {
+    float ang = acos(clamp(dot(n, uGrabDir[i]), -1.0, 1.0));
+    float w = exp(-ang * ang / 0.3);
+    p += uGrabPull[i] * w;
+    grabGlow += length(uGrabPull[i]) * w;
+  }
 
-  glow = max(disp - global, 0.0) * 2.2 + abs(treb) * 0.8 + uBeat * uBeatGain * 0.18 * uActivity + length(uGrabPull) * w * 0.7;
+  glow = max(disp - global, 0.0) * 2.2 + abs(treb) * 0.8 + uBeat * uBeatGain * 0.18 * uActivity + grabGlow * 0.7;
   return p;
 }
 
@@ -266,8 +274,8 @@ export function createLineMaterial(shared: SharedUniforms): ShaderMaterial {
       uOpacity: { value: 1 },
       // Drag-to-stretch, per mesh (each style is tilted differently): where the
       // surface was grabbed (unit dir) and how far it is pulled, in mesh space.
-      uGrabDir: { value: new Vector3(0, 0, 1) },
-      uGrabPull: { value: new Vector3() },
+      uGrabDir: { value: Array.from({ length: GRAB_SLOTS }, () => new Vector3(0, 0, 1)) },
+      uGrabPull: { value: Array.from({ length: GRAB_SLOTS }, () => new Vector3()) },
     },
     vertexShader: LINE_VERTEX,
     fragmentShader: LINE_FRAGMENT,

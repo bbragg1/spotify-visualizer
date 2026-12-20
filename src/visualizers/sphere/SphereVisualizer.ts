@@ -119,13 +119,16 @@ export class SphereVisualizer implements Visualizer {
     this.dustMaterial.uniforms.uPixelRatio.value = pixelRatio;
   }
 
-  /** Grabbed surface direction and pull, both in object space. */
-  setGrab(dir: Vector3, pull: Vector3): void {
+  /** Grabbed surface directions and pulls (one per finger), in object space. */
+  setGrab(dirs: readonly Vector3[], pulls: readonly Vector3[]): void {
     for (const s of this.styles) {
       // Into the mesh's own (tilted) space.
       this.inv.copy(s.mesh.quaternion).invert();
-      s.material.uniforms.uGrabDir.value.copy(dir).applyQuaternion(this.inv);
-      s.material.uniforms.uGrabPull.value.copy(pull).applyQuaternion(this.inv);
+      const u = s.material.uniforms;
+      for (let i = 0; i < dirs.length; i++) {
+        (u.uGrabDir.value as Vector3[])[i].copy(dirs[i]).applyQuaternion(this.inv);
+        (u.uGrabPull.value as Vector3[])[i].copy(pulls[i]).applyQuaternion(this.inv);
+      }
     }
   }
   private readonly inv = new Quaternion();

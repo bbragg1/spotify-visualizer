@@ -113,6 +113,7 @@ overlay.onStartAudio = async () => {
     overlay.setAudioActive(true);
     if (mode === 'window') overlay.showToast(AudioCapture.usesMicrophone ? 'Listening through the microphone' : 'Listening to system audio');
     keepAwake();
+    showMicState();
   } catch (err) {
     const e = err as Error;
     audioError = `${e.name}: ${e.message}`;
@@ -134,15 +135,35 @@ function keepAwake() {
     .catch(() => {});
 }
 document.addEventListener('visibilitychange', () => {
-  if (capture.active) keepAwake();
+  if (capture.active || AudioCapture.usesMicrophone) keepAwake();
 });
+// Phones: listening through the mic pauses music playing on the phone itself
+// (iOS rule), so it's opt-in, explained, and easy to turn off again. Without
+// it the sphere keeps breathing gently in the album's colors.
+const micNote = document.getElementById('mic-note')!;
+const micStop = document.getElementById('btn-mic-stop')!;
 if (AudioCapture.usesMicrophone) {
-  const btn = document.getElementById('btn-audio');
-  if (btn) btn.textContent = 'Start (microphone)';
+  document.getElementById('btn-audio')!.textContent = 'Listen with mic';
+  micNote.hidden = false;
+  micStop.addEventListener('click', () => {
+    capture.stop();
+    overlay.setAudioActive(false);
+    showMicState();
+    overlay.showToast('Mic off. You can play music on this phone again');
+  });
+  // Keep the screen on in colors-only mode too.
+  keepAwake();
+  window.addEventListener('pointerdown', keepAwake);
+}
+function showMicState() {
+  if (!AudioCapture.usesMicrophone) return;
+  micNote.hidden = capture.active;
+  micStop.hidden = !capture.active;
 }
 
 capture.onEnded = () => {
   overlay.setAudioActive(false);
+  showMicState();
   overlay.showToast('Audio sharing stopped');
 };
 overlay.setAudioActive(false);
