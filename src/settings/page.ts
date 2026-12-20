@@ -116,6 +116,8 @@ const particles = $<HTMLInputElement>('particles');
 particles.addEventListener('change', () => updateSettings({ particles: particles.checked }));
 const pinned = $<HTMLInputElement>('pinned');
 pinned.addEventListener('change', () => updateSettings({ pinned: pinned.checked }));
+const musicGestures = $<HTMLInputElement>('music-gestures');
+musicGestures.addEventListener('change', () => updateSettings({ musicGestures: musicGestures.checked }));
 // ---------- collapsible sections (remembered) ----------
 
 const COLLAPSED_KEY = 'sv.settingsCollapsed';
@@ -181,7 +183,7 @@ let selected: number | 'new' | null = null;
 let renaming = false;
 
 const sameLook = (a: object, b: object) => {
-  const norm = (o: object) => JSON.stringify(Object.entries(o).filter(([k]) => k !== 'pinned').sort());
+  const norm = (o: object) => JSON.stringify(Object.entries(o).filter(([k]) => k !== 'pinned' && k !== 'musicGestures').sort());
   return norm(a) === norm(b);
 };
 
@@ -324,6 +326,7 @@ function showSettings(s: VisualSettings) {
   styleButtons.forEach((b) => b.classList.toggle('on', b.dataset.style === s.style));
   particles.checked = s.particles;
   pinned.checked = s.pinned;
+  musicGestures.checked = s.musicGestures;
 }
 
 // ---------- preview ----------

@@ -7,6 +7,10 @@ export interface TrackInfo {
   artUrl: string | null; // ~300px image, good for color extraction
   artUrlLarge: string | null;
   isPlaying: boolean;
+  progressMs: number;
+  durationMs: number;
+  /** performance.now() when progressMs was read, to keep the progress ticking. */
+  fetchedAt: number;
 }
 
 export interface NowPlayingEvents {
@@ -37,8 +41,23 @@ export class NowPlaying {
   private timer: number | undefined;
   private lastKey = '';
   private running = false;
+  /** The latest poll result (progress included), even when nothing changed. */
+  latest: TrackInfo | null = null;
 
   constructor(private readonly events: NowPlayingEvents) {}
+
+  /** Poll right away (after a music gesture changed something). */
+  refresh(delayMs = 350): void {
+    if (!this.running) return;
+    if (this.polling) {
+      this.refreshPending = true; // that poll may predate the change: poll again after it
+      return;
+    }
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.poll(), delayMs);
+  }
+  private polling = false;
+  private refreshPending = false;
 
   start(): void {
     if (this.running) return;
@@ -52,10 +71,17 @@ export class NowPlaying {
   }
 
   private schedule(ms: number) {
+    this.polling = false;
+    if (this.refreshPending) {
+      this.refreshPending = false;
+      ms = Math.min(ms, 350);
+    }
+    clearTimeout(this.timer);
     if (this.running) this.timer = window.setTimeout(() => void this.poll(), ms);
   }
 
   private emit(track: TrackInfo | null) {
+    this.latest = track;
     const key = track ? `${track.id}|${track.isPlaying}` : 'none';
     if (key === this.lastKey) return;
     this.lastKey = key;
@@ -63,7 +89,9 @@ export class NowPlaying {
   }
 
   private async poll(): Promise<void> {
+    this.polling = true;
     if (!isLoggedIn()) {
+      this.polling = false;
       this.running = false;
       this.events.onSignedOut();
       return;
@@ -72,6 +100,7 @@ export class NowPlaying {
     try {
       const token = await getAccessToken();
       if (!token) {
+        this.polling = false;
         this.running = false;
         this.events.onSignedOut();
         return;
@@ -82,6 +111,7 @@ export class NowPlaying {
         this.emit(null); // nothing playing
       } else if (res.status === 401) {
         if (!(await refreshToken())) {
+          this.polling = false;
           this.running = false;
           this.events.onSignedOut();
           return;
@@ -109,6 +139,9 @@ export class NowPlaying {
             artUrl: small,
             artUrlLarge: large,
             isPlaying: Boolean(data.is_playing),
+            progressMs: Number(data.progress_ms) || 0,
+            durationMs: Number(item.duration_ms) || 0,
+            fetchedAt: performance.now(),
           });
         }
       } else if (res.status === 403) {

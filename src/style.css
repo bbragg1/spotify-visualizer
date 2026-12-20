@@ -266,6 +266,89 @@ body.mode-widget #toast {
   padding: 5px 10px;
 }
 
+/* ---------- song card (music gesture: hold the sphere still) ---------- */
+
+#song-card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 8px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 10px 14px 10px 10px;
+  border-radius: 14px;
+  background: rgba(10, 14, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s;
+  z-index: 5;
+}
+#song-card.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#card-art {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #111a2a;
+}
+#song-card .meta {
+  flex: 1;
+  min-width: 0;
+}
+#card-title,
+#card-artist {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#card-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+#card-artist {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #8fa3bf;
+}
+.card-bar {
+  margin-top: 7px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+#card-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--card-accent, #3fd8ff);
+}
+#card-time {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #6f86a6;
+  font-variant-numeric: tabular-nums;
+}
+/* Widget: under the sphere, in the window's transparent margin. */
+body.mode-widget #song-card {
+  bottom: 34px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 7px 11px 7px 7px;
+  gap: 10px;
+}
+body.mode-widget #card-art {
+  width: 42px;
+  height: 42px;
+}
+
 /* ---------- desktop screensaver ---------- */
 
 body.mode-screensaver,

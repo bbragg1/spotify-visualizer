@@ -36,17 +36,36 @@ A transparent sphere that floats on top of your other windows. Only the sphere i
 - **Click-through:** makes the widget completely unclickable so you can work underneath it. Turn it on/off with **Ctrl+Alt+L**, the tray, or Settings.
 - **Hide / show:** tray → *Show desktop widget*.
 
+### Music controls
+
+The sphere can also control your music. Normal stretching and spinning never does anything, only these deliberate gestures:
+
+| Gesture | What it does |
+| --- | --- |
+| **Double-tap** (or double-click) the sphere | play / pause |
+| **Pull right and hold** | the sphere pulses twice, then skips to the next song |
+| **Pull left and hold** | let go after 2 pulses to restart the song; keep holding for a 3rd to go to the previous song |
+| **Pull up / down and hold** | volume up / down 10% with every pulse, for as long as you hold |
+| **Hold the sphere still** (no pulling) | shows the song, artist and how far in you are |
+
+- **"Pull and hold":** grab the sphere, pull well outside it, then keep still. Pulses tell you it's about to act; let go or move to cancel.
+- **Pinned only:** the pull gestures and the song card need *Pin in place* on (the default). Double-tap works either way.
+- **Turning them off:** Settings → *Music gestures*.
+- **Spotify Premium:** Spotify only lets apps control playback for Premium accounts. On the PC the app falls back to your keyboard's media keys, so it still works with the Spotify app without Premium. Volume then changes the Windows volume.
+- **iPhone:** controls need Premium. The volume gesture doesn't work when the music is playing on the iPhone itself, because Spotify doesn't allow it there.
+- **First time:** if you connected Spotify before music controls existed, reconnect once (the app will ask) so it's allowed to control playback.
+
 ### Settings
 
 Tray → **Settings…** (or `C` in the visualizer window). Everything applies instantly to the widget, the window and the screensaver, with a live preview:
 
 - **Reactivity:** how strongly the sphere reacts to bass, mids, treble, beat kicks and wobble, or all of them at once with *All reactivity*.
-- **Look:** glow, opacity, line thickness, spin speed, stretchiness, line style (spiral or rings), number of rings, particles, pin in place.
+- **Look:** glow, opacity, line thickness, spin speed, stretchiness, line style (spiral or rings), number of rings, particles, pin in place, music gestures.
 - **Desktop widget:** show/hide, click-through, widget size, screensaver delay.
 - **Presets** (top of the window): save the current look and reactivity under a name, up to 8. Pick one from the dropdown to **Load**, **Overwrite**, **Rename** or **Delete** it; the one matching the sphere right now is marked *in use*. Choose **＋ Save as new preset…** in the dropdown to add another.
 - **Your default:** **Save as my default** remembers the current settings; **Reset to my default** returns to them any time. **Restore factory settings** goes back to how the app shipped (your default and presets are kept).
 
-Presets and defaults don't change *Pin in place*. Double-click any slider to reset just that one. Click a section title (Presets, Reactivity, Look, Desktop widget) to collapse or expand it.
+Presets and defaults don't change *Pin in place* or *Music gestures*. Double-click any slider to reset just that one. Click a section title (Presets, Reactivity, Look, Desktop widget) to collapse or expand it.
 
 ### Screensaver
 
@@ -71,7 +90,7 @@ Tray → **Start with Windows**.
 | `H` | hide the on-screen text |
 | `D` | sound meters |
 
-The single-letter keys work in the visualizer window. Double-click there to recenter the sphere.
+The single-letter keys work in the visualizer window. Double-click empty space there to recenter the sphere.
 
 ### How it reads the music
 

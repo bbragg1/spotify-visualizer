@@ -28,6 +28,8 @@ interface DesktopBridge {
   reportPinned(pinned: boolean): void;
   /** Ctrl+Alt+P / tray: this window should toggle "pin in place". */
   onTogglePin(cb: () => void): void;
+  /** Music gestures fallback: press Windows media keys for an action. */
+  mediaKey(action: string): Promise<boolean>;
 }
 interface DesktopAppSettings {
   locked: boolean;

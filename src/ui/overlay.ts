@@ -21,6 +21,14 @@ export class Overlay {
   private readonly btnAudio = $<HTMLButtonElement>('btn-audio');
   private readonly setup = $('setup');
   private readonly toast = $('toast');
+  private readonly card = $('song-card');
+  private readonly cardArt = $<HTMLImageElement>('card-art');
+  private readonly cardTitle = $('card-title');
+  private readonly cardArtist = $('card-artist');
+  private readonly cardFill = $('card-fill');
+  private readonly cardTime = $('card-time');
+  private cardTimer: number | undefined;
+  private cardTick: number | undefined;
   private readonly meters = $<HTMLCanvasElement>('meters');
   private readonly metersCtx = this.meters.getContext('2d')!;
   private toastTimer: number | undefined;
@@ -48,6 +56,7 @@ export class Overlay {
   setSpotifyState(state: SpotifyState): void {
     this.setup.hidden = state !== 'no-client-id';
     this.btnConnect.hidden = state !== 'signed-out';
+    this.btnConnect.textContent = 'Connect Spotify';
     this.btnLogout.hidden = state !== 'signed-in';
     if (state !== 'signed-in') {
       this.setTrack(null);
@@ -70,6 +79,40 @@ export class Overlay {
     this.title.textContent = track.name;
     this.artist.textContent = track.isPlaying ? track.artists : `${track.artists} · paused`;
     if (track.artUrl) this.art.src = track.artUrl;
+  }
+
+  /** Show the Connect button again, labelled for granting new permissions. */
+  showReconnect(): void {
+    this.btnConnect.textContent = 'Reconnect Spotify';
+    this.btnConnect.hidden = false;
+  }
+
+  /** The song card: art, title, artist and a ticking progress bar, for a few seconds. */
+  showSongCard(track: TrackInfo, accent: string, ms = 4000): void {
+    this.cardTitle.textContent = track.name;
+    this.cardArtist.textContent = track.isPlaying ? track.artists : `${track.artists} · paused`;
+    if (track.artUrl) this.cardArt.src = track.artUrl;
+    else this.cardArt.removeAttribute('src');
+    this.card.style.setProperty('--card-accent', accent);
+    const fmt = (t: number) => {
+      const sec = Math.max(0, Math.floor(t / 1000));
+      return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    };
+    const tick = () => {
+      const elapsed = track.isPlaying ? performance.now() - track.fetchedAt : 0;
+      const pos = Math.min(track.durationMs || Infinity, track.progressMs + elapsed);
+      this.cardFill.style.width = track.durationMs ? `${(pos / track.durationMs) * 100}%` : '0';
+      this.cardTime.textContent = track.durationMs ? `${fmt(pos)} / ${fmt(track.durationMs)}` : '';
+    };
+    tick();
+    clearInterval(this.cardTick);
+    this.cardTick = window.setInterval(tick, 250);
+    this.card.classList.add('show');
+    clearTimeout(this.cardTimer);
+    this.cardTimer = window.setTimeout(() => {
+      this.card.classList.remove('show');
+      clearInterval(this.cardTick);
+    }, ms);
   }
 
   setAudioActive(active: boolean): void {

@@ -50,6 +50,12 @@ export class Stage {
 
   /** Test hook (?pull=): hold a fixed stretch. */
   testPull: Vector3 | null = null;
+  private pulseLevel = 0;
+
+  /** A quick swell + glow, as feedback for music gestures (1 = normal, bigger = commit). */
+  pulse(strength = 1): void {
+    this.pulseLevel = Math.max(this.pulseLevel, strength);
+  }
 
   constructor(
     private readonly container: HTMLElement,
@@ -171,6 +177,7 @@ export class Stage {
     this.spin.stretchiness = s.stretch;
     this.spin.canMove = !s.pinned;
     this.spin.canZoom = !s.pinned;
+    this.spin.gestures = s.musicGestures;
     // Response curve: gentle at the low end (0 → a few % is subtle), the default
     // (35 %) unchanged, up to about 1.7× at 100 %.
     this.glow = 0.35 * (s.glow / 0.35) ** 1.5;
@@ -226,6 +233,9 @@ export class Stage {
     this.sphere.update(audio, dt, time);
     this.spin.update(dt);
     if (this.testPull) this.spin.holdPull(this.testPull);
+    this.pulseLevel *= Math.exp(-dt / 0.12);
+    if (this.pulseLevel < 0.002) this.pulseLevel = 0;
+    this.sphere.setPulse(this.pulseLevel);
     this.sphere.setGrab(this.spin.grabDirs, this.spin.grabPulls);
     this.updateGlowMask();
     this.bloom.strength = (0.55 + (0.25 * audio.energy + 0.2 * audio.beat * this.beatGain) * this.activity) * this.glow;

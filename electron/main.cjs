@@ -22,6 +22,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 const updater = require('./updater.cjs');
+const mediaKeys = require('./mediakeys.cjs');
 
 const isDev = process.argv.includes('--dev');
 // Dev runs keep their own settings/login and don't collide with an installed copy
@@ -526,6 +527,10 @@ ipcMain.on('widget:resize', (_e, delta) => {
   if (widget) setWidgetSize(settings.widgetSize + Number(delta || 0));
 });
 ipcMain.on('widget:hide', () => setWidgetShown(false));
+// Music gestures fallback: press Windows media keys.
+ipcMain.handle('media:key', (_e, action) => mediaKeys.press(String(action)));
+app.on('will-quit', () => mediaKeys.dispose());
+
 ipcMain.on('app:pinned', (_e, v) => {
   if (pinned === Boolean(v)) return;
   pinned = Boolean(v);

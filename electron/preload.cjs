@@ -20,4 +20,5 @@ contextBridge.exposeInMainWorld('desktop', {
   onAppSettings: (cb) => ipcRenderer.on('app:settings', (_e, s) => cb(s)),
   reportPinned: (pinned) => ipcRenderer.send('app:pinned', Boolean(pinned)),
   onTogglePin: (cb) => ipcRenderer.on('app:toggle-pin', () => cb()),
+  mediaKey: (action) => ipcRenderer.invoke('media:key', String(action)),
 });

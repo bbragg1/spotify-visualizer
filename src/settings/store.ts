@@ -29,6 +29,8 @@ export interface VisualSettings {
   particles: boolean;
   /** Pinned: drag to stretch and spin, but pulling never moves it across the screen. */
   pinned: boolean;
+  /** Double-tap / pull-and-hold on the sphere controls the music. */
+  musicGestures: boolean;
   style: LineStyle;
 }
 
@@ -46,12 +48,13 @@ export const DEFAULT_SETTINGS: VisualSettings = {
   rings: 38,
   particles: true,
   pinned: true,
+  musicGestures: true,
   style: 'spiral',
 };
 
 /** Slider ranges, used by the settings page and to sanitize stored values. */
 export const RANGES: Record<
-  Exclude<keyof VisualSettings, 'particles' | 'pinned' | 'style'>,
+  Exclude<keyof VisualSettings, 'particles' | 'pinned' | 'musicGestures' | 'style'>,
   { min: number; max: number; step: number }
 > = {
   bass: { min: 0, max: 2.5, step: 0.05 },
@@ -92,15 +95,16 @@ function sanitize(stored: Partial<VisualSettings>): VisualSettings {
   s.rings = Math.round(s.rings);
   s.particles = Boolean(s.particles);
   s.pinned = Boolean(s.pinned);
+  s.musicGestures = Boolean(s.musicGestures);
   if (s.style !== 'spiral' && s.style !== 'rings') s.style = DEFAULT_SETTINGS.style;
   return s;
 }
 
 // ---------- personal default and presets ----------
-// Both store the look/reactivity only: "pin in place" is left as it is when one
-// is applied.
+// Both store the look/reactivity only: "pin in place" and "music gestures" are
+// left as they are when one is applied.
 
-export type SphereLook = Omit<VisualSettings, 'pinned'>;
+export type SphereLook = Omit<VisualSettings, 'pinned' | 'musicGestures'>;
 export interface Preset {
   name: string;
   settings: SphereLook;
@@ -110,14 +114,14 @@ const PERSONAL_KEY = 'sv.personalDefault';
 const PRESETS_KEY = 'sv.presets';
 
 function lookOf(s: VisualSettings): SphereLook {
-  const { pinned: _pinned, ...look } = s;
+  const { pinned: _pinned, musicGestures: _gestures, ...look } = s;
   return look;
 }
 
 /** Apply a saved look on top of the current settings (keeps "pin in place"). */
 export function applyLook(look: Partial<VisualSettings>): VisualSettings {
   const current = loadSettings();
-  const s = sanitize({ ...look, pinned: current.pinned });
+  const s = sanitize({ ...look, pinned: current.pinned, musicGestures: current.musicGestures });
   saveSettings(s);
   return s;
 }

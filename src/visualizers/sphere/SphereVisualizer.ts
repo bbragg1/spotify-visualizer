@@ -54,6 +54,11 @@ export class SphereVisualizer implements Visualizer {
     return { id, label, mesh, material, opacity: 1 };
   }
 
+  /** Music-gesture feedback swell (0..1, decays in the stage). */
+  setPulse(v: number): void {
+    this.uniforms.uPulse.value = v;
+  }
+
   update(frame: AudioFrame, dt: number, time: number): void {
     const u = this.uniforms;
     u.uTime.value = time;

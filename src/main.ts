@@ -7,6 +7,8 @@ import { loadSettings, onSettingsChange, shareSphereColors, updateSettings } fro
 import { getAccessToken, handleCallback, hasClientId, isLoggedIn, login, logout, redirectUri } from './spotify/auth';
 import { NowPlaying } from './spotify/nowPlaying';
 import { Stage } from './stage';
+import type { PullDir } from './interaction/spin';
+import { control, failureMessage, type MusicAction } from './spotify/control';
 import { Overlay } from './ui/overlay';
 
 // ---------- mode ----------
@@ -28,6 +30,14 @@ document.body.classList.add(`mode-${mode}`);
 // Keep in sync with WIDGET_PAD in electron/main.cjs.
 const WIDGET_PAD = 1.75;
 let wheelAccum = 0;
+// Music gestures on the sphere (widget and window). The functions are defined
+// further down, with the Spotify code.
+const musicCallbacks = {
+  onDoubleTap: () => void runMusic('toggle'),
+  onPullPulse: (dir: PullDir, count: number) => pullPulse(dir, count),
+  onPullRelease: (dir: PullDir, count: number) => pullRelease(dir, count),
+  onHoldStill: () => showSongCard(),
+};
 const stage = new Stage(document.getElementById('app')!, {
   zoom: mode === 'widget' ? 3.35 * WIDGET_PAD : mode === 'screensaver' ? 4.6 : 4.4,
   edgeFade: mode === 'widget',
@@ -45,6 +55,7 @@ const stage = new Stage(document.getElementById('app')!, {
           onMoveStart: () => desktop.moveWidgetStart(),
           onMove: (dx, dy) => desktop.moveWidgetBy(dx, dy),
           onMoveEnd: () => desktop.moveWidgetEnd(),
+          ...musicCallbacks,
         }
       : mode === 'window'
         ? {
@@ -52,6 +63,7 @@ const stage = new Stage(document.getElementById('app')!, {
             onMoveStart: () => stage.beginMove(),
             onMove: (dx, dy) => stage.moveBy(dx, dy),
             onDoubleClick: () => stage.recenter(),
+            ...musicCallbacks,
           }
         : {},
 });
@@ -256,6 +268,115 @@ const nowPlaying = new NowPlaying({
   onSignedOut: () => overlay.setSpotifyState('signed-out'),
   onError: (msg) => overlay.showToast(msg, 5000),
 });
+
+// ---------- music gestures ----------
+// Spotify's Web API first (Premium). On the desktop, Windows media keys if
+// that doesn't work, so it still controls the Spotify app.
+
+const MUSIC_LABEL: Record<MusicAction, string> = {
+  toggle: '⏯ Play / pause',
+  play: '▶ Playing',
+  pause: '⏸ Paused',
+  next: '⏭ Next',
+  previous: '⏮ Previous',
+  restart: '↺ Restart',
+  'volume-up': '🔊 Volume up',
+  'volume-down': '🔉 Volume down',
+};
+// ?musictest: record actions instead of calling Spotify (automated tests).
+const musicTest = params.has('musictest');
+const musicLog: string[] = [];
+(window as unknown as { __svMusicLog: string[] }).__svMusicLog = musicLog;
+let mediaKeyHintShown = false;
+
+async function runMusic(action: MusicAction): Promise<void> {
+  if (musicTest) {
+    musicLog.push(action);
+    overlay.showToast(MUSIC_LABEL[action], 1200);
+    return;
+  }
+  const res = await control(action);
+  if (!res.failure) {
+    const label =
+      action === 'toggle'
+        ? res.playing
+          ? MUSIC_LABEL.play
+          : MUSIC_LABEL.pause
+        : res.volume !== undefined
+          ? `Volume ${res.volume}%`
+          : MUSIC_LABEL[action];
+    overlay.showToast(label, 1200);
+    nowPlaying.refresh();
+    return;
+  }
+  // Desktop: fall back to the media keys (works with the Spotify app, no Premium needed).
+  if (desktop && (await desktop.mediaKey(action).catch(() => false))) {
+    let label = MUSIC_LABEL[action];
+    if (res.failure === 'scope' && !mediaKeyHintShown) {
+      mediaKeyHintShown = true;
+      label += ' · reconnect Spotify for full control';
+    }
+    overlay.showToast(label, res.failure === 'scope' ? 2600 : 1200);
+    nowPlaying.refresh(600);
+    return;
+  }
+  overlay.showToast(failureMessage(res.failure), 3500);
+  if (res.failure === 'scope') overlay.showReconnect();
+}
+
+/** Pulled and held: each pulse swells the sphere; some pulses do something. Return true to end the grab. */
+function pullPulse(dir: PullDir, count: number): boolean {
+  if (musicTest) musicLog.push(`pulse:${dir}${count}@${Math.round(performance.now())}`);
+  stage.pulse(1);
+  if (dir === 'right') {
+    if (count < 2) {
+      overlay.showToast('Next ●○', 900);
+      return false;
+    }
+    stage.pulse(1.8);
+    void runMusic('next');
+    return true;
+  }
+  if (dir === 'left') {
+    if (count < 3) {
+      overlay.showToast(count === 1 ? 'Restart ●○○' : 'Let go: restart · hold: previous ●●○', 900);
+      return false;
+    }
+    stage.pulse(1.8);
+    void runMusic('previous');
+    return true;
+  }
+  // Up / down: volume, one step per pulse for as long as it's held.
+  void runMusic(dir === 'up' ? 'volume-up' : 'volume-down');
+  return false;
+}
+
+/** Let go after pulsing: pulling left for two pulses restarts the song. */
+function pullRelease(dir: PullDir, count: number): void {
+  if (dir === 'left' && count === 2) {
+    stage.pulse(1.8);
+    void runMusic('restart');
+  }
+}
+
+/** Hold the sphere still: show what's playing. */
+function showSongCard(): void {
+  stage.pulse(0.6);
+  const track =
+    nowPlaying.latest ??
+    (musicTest
+      ? { id: 't', name: 'Test song', artists: 'Test artist', artUrl: null, artUrlLarge: null, isPlaying: true,
+          progressMs: 61_000, durationMs: 200_000, fetchedAt: performance.now() }
+      : null);
+  if (!track) {
+    overlay.showToast(isLoggedIn() ? 'Nothing playing on Spotify' : 'Connect Spotify to see the song', 1800);
+    return;
+  }
+  // Accent = the album's strongest color.
+  let best = 0;
+  for (let i = 1; i < palette.weights.length; i++) if (palette.weights[i] > palette.weights[best]) best = i;
+  overlay.showSongCard(track, `#${palette.colors[best].getHexString()}`);
+}
 
 overlay.onConnect = () => void login().catch((e) => overlay.showToast((e as Error).message, 5000));
 overlay.onLogout = () => {

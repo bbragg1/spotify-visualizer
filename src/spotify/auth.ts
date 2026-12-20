@@ -5,7 +5,9 @@ const CLIENT_ID = (import.meta.env.VITE_SPOTIFY_CLIENT_ID ?? '').trim();
 // BASE_URL is "/" for the desktop app and local dev, "/spotify-visualizer/" on GitHub Pages.
 const BASE = import.meta.env.BASE_URL;
 const REDIRECT_URI = `${location.origin}${BASE}callback`;
-const SCOPES = 'user-read-currently-playing user-read-playback-state';
+// user-modify-playback-state: music gestures (play/pause, skip, volume; Premium only).
+const CONTROL_SCOPE = 'user-modify-playback-state';
+const SCOPES = `user-read-currently-playing user-read-playback-state ${CONTROL_SCOPE}`;
 
 const TOKEN_KEY = 'sv.token';
 const VERIFIER_KEY = 'sv.pkce_verifier';
@@ -15,6 +17,7 @@ interface StoredToken {
   access_token: string;
   refresh_token: string;
   expires_at: number; // epoch ms
+  scope?: string; // what the user granted (missing on tokens from older versions)
 }
 
 export function hasClientId(): boolean {
@@ -48,17 +51,26 @@ function readToken(): StoredToken | null {
   }
 }
 
-function saveToken(json: { access_token: string; refresh_token?: string; expires_in: number }, prevRefresh?: string) {
+function saveToken(
+  json: { access_token: string; refresh_token?: string; expires_in: number; scope?: string },
+  prev?: StoredToken | null,
+) {
   const token: StoredToken = {
     access_token: json.access_token,
-    refresh_token: json.refresh_token ?? prevRefresh ?? '',
+    refresh_token: json.refresh_token ?? prev?.refresh_token ?? '',
     expires_at: Date.now() + json.expires_in * 1000,
+    scope: json.scope ?? prev?.scope,
   };
   localStorage.setItem(TOKEN_KEY, JSON.stringify(token));
 }
 
 export function isLoggedIn(): boolean {
   return readToken() !== null;
+}
+
+/** Whether the login allows controlling playback (older logins need a reconnect). */
+export function canControl(): boolean {
+  return (readToken()?.scope ?? '').split(' ').includes(CONTROL_SCOPE);
 }
 
 export function logout(): void {
@@ -145,7 +157,7 @@ export function refreshToken(): Promise<boolean> {
         if (res.status === 400 || res.status === 401) logout();
         return false;
       }
-      saveToken(await res.json(), token.refresh_token);
+      saveToken(await res.json(), token);
       return true;
     } catch {
       return false;

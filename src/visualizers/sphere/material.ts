@@ -25,6 +25,7 @@ export function createSharedUniforms() {
     uBeatGain: { value: 1 },
     uWobbleGain: { value: 1 },
     uActivity: { value: 1 }, // 0 while moving: music/noise reactions paused
+    uPulse: { value: 0 }, // music-gesture feedback: whole-sphere swell + glow (0..1)
     // Fat lines
     uResolution: { value: new Vector2(1, 1) }, // drawing-buffer pixels
     uLineWidth: { value: 1.5 }, // drawing-buffer pixels
@@ -96,6 +97,7 @@ uniform float uTrebleGain;
 uniform float uBeatGain;
 uniform float uWobbleGain;
 uniform float uActivity;
+uniform float uPulse;
 uniform vec3 uPalette[${PALETTE_SLOTS}];
 uniform float uPaletteW[${PALETTE_SLOTS}];
 uniform vec3 uAnchors[${PALETTE_SLOTS}];
@@ -194,7 +196,7 @@ vec3 displace(vec3 n, float line, out float glow) {
     global *= uActivity;
     treb *= uActivity;
   }
-  vec3 p = n * uRadius * (1.0 + disp);
+  vec3 p = n * uRadius * (1.0 + disp + 0.07 * uPulse);
 
   // Elastic stretch: a soft cone around each grabbed point (one per finger)
   // follows its pointer.
@@ -206,7 +208,7 @@ vec3 displace(vec3 n, float line, out float glow) {
     grabGlow += length(uGrabPull[i]) * w;
   }
 
-  glow = max(disp - global, 0.0) * 2.2 + abs(treb) * 0.8 + uBeat * uBeatGain * 0.18 * uActivity + grabGlow * 0.7;
+  glow = max(disp - global, 0.0) * 2.2 + abs(treb) * 0.8 + uBeat * uBeatGain * 0.18 * uActivity + grabGlow * 0.7 + uPulse * 0.6;
   return p;
 }
 
@@ -296,7 +298,7 @@ varying vec3 vColor;
 
 void main() {
   float bassy = (uBands[0] * 0.6 + uBands[1] * 0.4) * uBassGain;
-  vec3 p = position * uRadius * (1.0 + 0.12 * bassy + 0.06 * uBeat * uBeatGain);
+  vec3 p = position * uRadius * (1.0 + 0.12 * bassy + 0.06 * uBeat * uBeatGain + 0.07 * uPulse);
   // Slow drift.
   float ang = uTime * (0.05 + aSeed * 0.08);
   p.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p.xz;

@@ -45,7 +45,7 @@
       </p>
 
       <div id="hints">
-        drag to stretch &amp; spin · <kbd>M</kbd> pin / move · <kbd>C</kbd> settings · <kbd>S</kbd> style · <kbd>D</kbd> meters ·
+        drag to stretch &amp; spin · double-tap play/pause · pull &amp; hold → ← ↑ ↓ music · <kbd>M</kbd> pin / move · <kbd>C</kbd> settings · <kbd>S</kbd> style · <kbd>D</kbd> meters ·
         <kbd>[</kbd><kbd>]</kbd> sync · <kbd>F</kbd> fullscreen
       </div>
 
@@ -65,6 +65,15 @@
       <button data-act="hide" title="Hide widget (bring back from the tray)">✕</button>
     </div>
 
+    <div id="song-card" aria-live="polite">
+      <img id="card-art" alt="" />
+      <div class="meta">
+        <div id="card-title"></div>
+        <div id="card-artist"></div>
+        <div class="card-bar"><span id="card-fill"></span></div>
+        <div id="card-time"></div>
+      </div>
+    </div>
     <div id="toast"></div>
 
     <script type="module" src="/src/main.ts"></script>

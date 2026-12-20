@@ -19,6 +19,22 @@ const MIN_ZOOM = 2.2;
 const MAX_ZOOM = 10;
 const IDLE_SPIN = new Vector3(0.04, 0.2, 0);
 
+// Music gestures (pinned, one pointer). Pulls are in sphere radii.
+const TAP_MAX_MS = 250; // a tap is a short press...
+const TAP_SLOP_PX = 10; // ...that barely moves
+const DOUBLE_TAP_GAP_MS = 320; // from the first tap's release to the second press
+const GESTURE_ARM_PULL = 0.5; // pull this far and hold still to start pulsing
+const GESTURE_DISARM_PULL = 0.35;
+const GESTURE_ANGLE = (35 * Math.PI) / 180; // how close to straight left/right/up/down
+const GESTURE_STILL_PX = 12; // "holding still" tolerance
+const GESTURE_STILL_MS = 300;
+const GESTURE_FIRST_PULSE_MS = 350;
+const GESTURE_PULSE_MS = 450;
+const HOLD_STILL_PULL = 0.15; // hold the sphere with (almost) no pull...
+const HOLD_STILL_MS = 600; // ...this long: song card
+
+export type PullDir = 'left' | 'right' | 'up' | 'down';
+
 export interface SpinCallbacks {
   /** Replaces wheel-zoom (the widget resizes its window instead). */
   onWheel?: (deltaY: number) => void;
@@ -27,10 +43,23 @@ export interface SpinCallbacks {
   /** Offset from where the move started, in screen pixels (eased). */
   onMove?: (dx: number, dy: number) => void;
   onMoveEnd?: () => void;
+  /** Double-click / double-tap on empty space around the sphere. */
   onDoubleClick?: () => void;
+  /** Two quick taps on the sphere itself (music gestures). */
+  onDoubleTap?: () => void;
+  /**
+   * Pulled hard in one direction and held still: called on every pulse
+   * (count = 1, 2, …). Return true to end the grab (the stretch snaps back).
+   */
+  onPullPulse?: (dir: PullDir, count: number) => boolean | void;
+  /** Let go after at least one pulse (count = pulses reached). */
+  onPullRelease?: (dir: PullDir, count: number) => void;
+  /** Held the sphere still without pulling. */
+  onHoldStill?: () => void;
 }
 
-type State = 'idle' | 'grab' | 'spin' | 'move';
+/** 'done' = a gesture fired: ignore this press until the pointer comes up. */
+type State = 'idle' | 'grab' | 'spin' | 'move' | 'done';
 
 /**
  * Click the sphere to grab its surface: the grabbed point is pulled toward the
@@ -52,6 +81,8 @@ export class SpinController {
   canMove = true;
   /** False = pinned: scrolling neither zooms nor resizes the widget. */
   canZoom = true;
+  /** Music gestures on (settings). Pull/hold gestures also need pinned (!canMove). */
+  gestures = true;
   /**
    * Grabbed surface directions and current pulls, in the target's object space.
    * Slot 0 is the main pointer; the others are extra fingers.
@@ -79,6 +110,25 @@ export class SpinController {
   private lastY = 0;
   private lastT = 0;
   private holdTimer: number | undefined;
+  // Gesture tracking for the current press.
+  private downT = 0;
+  private downOnSphere = false;
+  // Window-relative position at press (gesture tracking; the window doesn't move then).
+  private downCX = 0;
+  private downCY = 0;
+  private maxMovePx = 0;
+  private hadExtras = false;
+  private lastTapUpT = -1e9;
+  private lastTapX = 0;
+  private lastTapY = 0;
+  private stillX = 0;
+  private stillY = 0;
+  private stillSince = 0;
+  private gestureDir: PullDir | null = null;
+  private gestureArmedAt = 0;
+  private pulseCount = 0;
+  private nextPulseAt = 0;
+  private holdStillFired = false;
   private screenOffX = 0; // screenX - clientX, to convert projected points to screen px
   private screenOffY = 0;
   private anchorX = 0; // screen point that should end up under the cursor while moving
@@ -118,7 +168,6 @@ export class SpinController {
     el.addEventListener('pointerup', this.onUp);
     el.addEventListener('pointercancel', this.onUp);
     el.addEventListener('wheel', this.onWheel, { passive: false });
-    el.addEventListener('dblclick', this.onDblClick);
   }
 
   get isDragging(): boolean {
@@ -187,8 +236,17 @@ export class SpinController {
     this.screenOffX = e.screenX - e.clientX;
     this.screenOffY = e.screenY - e.clientY;
     this.setNdc(e);
+    this.downT = this.stillSince = this.lastT;
+    this.downCX = this.stillX = e.clientX;
+    this.downCY = this.stillY = e.clientY;
+    this.maxMovePx = 0;
+    this.hadExtras = false;
+    this.gestureDir = null;
+    this.pulseCount = 0;
+    this.holdStillFired = false;
 
     const hit = this.raycastSphere();
+    this.downOnSphere = hit !== null;
     if (hit) {
       this.state = 'grab';
       this.grabDir.copy(this.target.worldToLocal(hit.clone())).normalize();
@@ -222,6 +280,8 @@ export class SpinController {
     this.pullVels[slot].set(0, 0, 0);
     this.extras.set(e.pointerId, { slot, ndc });
     this.el.setPointerCapture(e.pointerId);
+    this.hadExtras = true; // several fingers: pure fidget, no gestures
+    this.gestureDir = null;
     clearTimeout(this.holdTimer); // two fingers down: stretching, not moving
     this.velocity.set(0, 0, 0);
   }
@@ -235,6 +295,13 @@ export class SpinController {
     if (this.state === 'idle' || e.pointerId !== this.pointerId) return;
     const now = performance.now();
     if (Math.hypot(e.screenX - this.downX, e.screenY - this.downY) > HOLD_SLOP_PX) clearTimeout(this.holdTimer);
+    this.maxMovePx = Math.max(this.maxMovePx, Math.hypot(e.clientX - this.downCX, e.clientY - this.downCY));
+    if (Math.hypot(e.clientX - this.stillX, e.clientY - this.stillY) > GESTURE_STILL_PX) {
+      this.stillX = e.clientX;
+      this.stillY = e.clientY;
+      this.stillSince = now;
+    }
+    if (this.state === 'done') return;
     this.screenOffX = e.screenX - e.clientX;
     this.screenOffY = e.screenY - e.clientY;
     this.setNdc(e);
@@ -274,6 +341,13 @@ export class SpinController {
     this.el.style.cursor = 'grab';
     if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
 
+    if (was === 'grab' && this.gestureDir && this.pulseCount > 0) {
+      this.callbacks.onPullRelease?.(this.gestureDir, this.pulseCount);
+    }
+    this.gestureDir = null;
+    this.pulseCount = 0;
+    this.detectTap(e, was);
+
     if (was === 'move') {
       this.velocity.copy(IDLE_SPIN).multiplyScalar(this.idleSpeed);
       this.callbacks.onMove?.(this.moveTarget.x, this.moveTarget.y); // land exactly under the cursor
@@ -295,7 +369,85 @@ export class SpinController {
     this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoomTarget * (1 + e.deltaY * 0.0012)));
   };
 
-  private onDblClick = () => this.callbacks.onDoubleClick?.();
+  /** Short, still presses: two on the sphere = double-tap, two off it = double-click. */
+  private detectTap(e: PointerEvent, was: State) {
+    const now = performance.now();
+    const isTap =
+      (was === 'grab' || was === 'spin') &&
+      !this.hadExtras &&
+      now - this.downT < TAP_MAX_MS &&
+      this.maxMovePx < TAP_SLOP_PX;
+    if (!isTap) {
+      this.lastTapUpT = -1e9;
+      return;
+    }
+    const second =
+      this.downT - this.lastTapUpT < DOUBLE_TAP_GAP_MS &&
+      Math.hypot(e.clientX - this.lastTapX, e.clientY - this.lastTapY) < 40;
+    if (second) {
+      this.lastTapUpT = -1e9;
+      if (this.downOnSphere && this.gestures && this.callbacks.onDoubleTap) {
+        this.velocity.copy(IDLE_SPIN).multiplyScalar(this.idleSpeed);
+        this.callbacks.onDoubleTap();
+      } else if (!this.downOnSphere) this.callbacks.onDoubleClick?.();
+      return;
+    }
+    this.lastTapUpT = now;
+    this.lastTapX = e.clientX;
+    this.lastTapY = e.clientY;
+  }
+
+  /** Pull-and-hold and hold-still gestures (pinned, one pointer). */
+  private updateGestures() {
+    if (!this.gestures || this.canMove || this.extras.size > 0 || this.hadExtras) {
+      this.gestureDir = null;
+      return;
+    }
+    const now = performance.now();
+    const scale = this.target.getWorldScale(this.hit).x;
+    const pull = this.pullWorld.length() / scale;
+
+    if (!this.holdStillFired && this.callbacks.onHoldStill && pull < HOLD_STILL_PULL &&
+        this.maxMovePx < GESTURE_STILL_PX && now - this.downT >= HOLD_STILL_MS) {
+      this.holdStillFired = true;
+      this.callbacks.onHoldStill();
+    }
+    if (!this.callbacks.onPullPulse) return;
+
+    // The camera never rotates: world x is screen right, y is screen up.
+    const ang = Math.atan2(this.pullWorld.y, this.pullWorld.x);
+    const near = (a: number) => Math.abs(Math.atan2(Math.sin(ang - a), Math.cos(ang - a))) < GESTURE_ANGLE;
+    const dir: PullDir | null = near(0) ? 'right' : near(Math.PI) ? 'left' : near(Math.PI / 2) ? 'up' : near(-Math.PI / 2) ? 'down' : null;
+    const still = now - this.stillSince >= GESTURE_STILL_MS;
+
+    if (this.gestureDir) {
+      // Let go of the pull, swung to another direction, or moved again: cancel.
+      if (pull < GESTURE_DISARM_PULL || dir !== this.gestureDir || this.stillSince > this.gestureArmedAt) {
+        this.gestureDir = null;
+        this.pulseCount = 0;
+      }
+    }
+    if (!this.gestureDir) {
+      if (dir && pull >= GESTURE_ARM_PULL && still) {
+        this.gestureDir = dir;
+        this.gestureArmedAt = now;
+        this.pulseCount = 0;
+        this.nextPulseAt = now + GESTURE_FIRST_PULSE_MS;
+      }
+      return;
+    }
+    if (now >= this.nextPulseAt) {
+      this.pulseCount++;
+      this.nextPulseAt = now + GESTURE_PULSE_MS;
+      if (this.callbacks.onPullPulse(this.gestureDir, this.pulseCount) === true) {
+        // Done: let the stretch snap back, ignore the rest of this press.
+        this.state = 'done';
+        this.gestureDir = null;
+        this.pulseCount = 0;
+        this.velocity.copy(IDLE_SPIN).multiplyScalar(this.idleSpeed);
+      }
+    }
+  }
 
   update(dt: number): void {
     dt = Math.min(Math.max(dt, 0), 0.05);
@@ -409,6 +561,7 @@ export class SpinController {
     }
     // What's left over stretches the surface so the grabbed lines reach the cursor.
     this.stretch(0, dt);
+    this.updateGestures();
   }
 
   dispose(): void {
@@ -418,6 +571,5 @@ export class SpinController {
     this.el.removeEventListener('pointerup', this.onUp);
     this.el.removeEventListener('pointercancel', this.onUp);
     this.el.removeEventListener('wheel', this.onWheel);
-    this.el.removeEventListener('dblclick', this.onDblClick);
   }
 }
