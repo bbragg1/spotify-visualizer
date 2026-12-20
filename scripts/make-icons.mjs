@@ -45,7 +45,11 @@ const smooth = (e0, e1, x) => {
   return t * t * (3 - 2 * t);
 };
 
-function drawSphere(size, rings, lineWidth) {
+/**
+ * opaque: draw on solid black with extra padding (home-screen icons, where the
+ * OS adds rounded corners and transparency would turn black anyway).
+ */
+function drawSphere(size, rings, lineWidth, { opaque = false, pad = 1.12 } = {}) {
   const rgba = Buffer.alloc(size * size * 4);
   const ss = 4; // supersampling
   const tilt = 0.45;
@@ -54,8 +58,8 @@ function drawSphere(size, rings, lineWidth) {
       let r = 0, g = 0, b = 0, a = 0;
       for (let sy = 0; sy < ss; sy++) {
         for (let sx = 0; sx < ss; sx++) {
-          const x = (((px + (sx + 0.5) / ss) / size) * 2 - 1) * 1.12;
-          const y = (((py + (sy + 0.5) / ss) / size) * 2 - 1) * 1.12;
+          const x = (((px + (sx + 0.5) / ss) / size) * 2 - 1) * pad;
+          const y = (((py + (sy + 0.5) / ss) / size) * 2 - 1) * pad;
           const d = Math.hypot(x, y);
           let intensity = 0;
           let lat = 0;
@@ -86,6 +90,14 @@ function drawSphere(size, rings, lineWidth) {
       const n = ss * ss;
       const i = (py * size + px) * 4;
       const alpha = a / n;
+      if (opaque) {
+        // Over black: the premultiplied color is the final color.
+        rgba[i] = Math.min(255, r / n);
+        rgba[i + 1] = Math.min(255, g / n);
+        rgba[i + 2] = Math.min(255, b / n);
+        rgba[i + 3] = 255;
+        continue;
+      }
       // Store un-premultiplied color.
       rgba[i] = alpha > 0 ? Math.min(255, r / a) : 0;
       rgba[i + 1] = alpha > 0 ? Math.min(255, g / a) : 0;
@@ -100,4 +112,11 @@ const outDir = path.join(path.dirname(new URL(import.meta.url).pathname.replace(
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'icon.png'), drawSphere(256, 9, 0.05));
 fs.writeFileSync(path.join(outDir, 'tray.png'), drawSphere(32, 4, 0.16));
-console.log('wrote electron/icon.png and electron/tray.png');
+// Web app (iPhone home screen / PWA).
+const webDir = path.join(outDir, '..', 'public', 'icons');
+fs.mkdirSync(webDir, { recursive: true });
+const web = { opaque: true, pad: 1.45 };
+fs.writeFileSync(path.join(webDir, 'apple-touch-icon.png'), drawSphere(180, 9, 0.05, web));
+fs.writeFileSync(path.join(webDir, 'icon-192.png'), drawSphere(192, 9, 0.05, web));
+fs.writeFileSync(path.join(webDir, 'icon-512.png'), drawSphere(512, 9, 0.04, web));
+console.log('wrote electron/icon.png, electron/tray.png and public/icons/*.png');

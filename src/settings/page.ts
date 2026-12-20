@@ -206,7 +206,8 @@ function nameForm(value: string, placeholder: string, saveLabel: string, onSave:
     cancel.addEventListener('click', onCancel);
     row.append(cancel);
   }
-  requestAnimationFrame(() => input.focus());
+  // Only when the user just opened the form; focusing on page load would pop up a phone keyboard.
+  if (onCancel) requestAnimationFrame(() => input.focus());
   return row;
 }
 
@@ -375,6 +376,8 @@ window.addEventListener('pointerdown', () => void capture.resume(), { once: true
 // ---------- desktop-only settings ----------
 
 const desktop = window.desktop;
+// The phone web app opens settings in the same screen, so it needs a way back.
+if (!desktop && !window.opener) $('back').hidden = false;
 if (desktop) {
   $('desktop-section').hidden = false;
   const widgetOn = $<HTMLInputElement>('widget-on');

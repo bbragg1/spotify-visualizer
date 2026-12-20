@@ -2,7 +2,9 @@
 // https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow
 
 const CLIENT_ID = (import.meta.env.VITE_SPOTIFY_CLIENT_ID ?? '').trim();
-const REDIRECT_URI = `${location.origin}/callback`;
+// BASE_URL is "/" for the desktop app and local dev, "/spotify-visualizer/" on GitHub Pages.
+const BASE = import.meta.env.BASE_URL;
+const REDIRECT_URI = `${location.origin}${BASE}callback`;
 const SCOPES = 'user-read-currently-playing user-read-playback-state';
 
 const TOKEN_KEY = 'sv.token';
@@ -82,13 +84,14 @@ export async function login(): Promise<void> {
 }
 
 /**
- * If we're on /callback, finish the login. Returns an error message on failure,
- * null otherwise. Always leaves the URL at "/".
+ * If we're on <base>callback, finish the login. Returns an error message on
+ * failure, null otherwise. Leaves the URL at the app's base.
  */
 export async function handleCallback(): Promise<string | null> {
-  if (location.pathname !== '/callback') return null;
+  const callbackPaths = [`${BASE}callback`, `${BASE}callback/`, `${BASE}callback.html`];
+  if (!callbackPaths.includes(location.pathname)) return null;
   const params = new URLSearchParams(location.search);
-  history.replaceState({}, '', '/');
+  history.replaceState({}, '', BASE);
 
   const error = params.get('error');
   if (error) return `Spotify login failed: ${error}`;

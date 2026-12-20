@@ -40,6 +40,7 @@ export class Overlay {
       this.idleTimer = window.setTimeout(() => document.body.classList.add('idle'), 3500);
     };
     window.addEventListener('pointermove', wake);
+    window.addEventListener('pointerdown', wake);
     window.addEventListener('keydown', wake);
     wake();
   }

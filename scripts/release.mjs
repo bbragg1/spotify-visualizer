@@ -1,6 +1,7 @@
 // Publish a new version: bumps the version, commits + pushes, builds the
-// Windows installer and uploads it as a GitHub release. Installed copies see
-// the new release on their next start and offer to install it.
+// Windows installer and uploads it as a GitHub release, then redeploys the web
+// app. Installed copies see the new release on their next start and offer to
+// install it.
 //
 //   npm run release -- 1.1.0 "What changed in this version"
 //
@@ -65,5 +66,8 @@ run('git', ['push']);
 
 // 4. Publish the release with the installer attached.
 run('gh', ['release', 'create', `v${version}`, installer, '--title', `Sphere Visualizer ${version}`, '--notes', notes]);
+
+// 5. Update the web version (iPhone app) too.
+run('node', ['scripts/deploy-web.mjs']);
 
 console.log(`\n✔ Released v${version}. Installed copies will offer the update on their next start.\n`);

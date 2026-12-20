@@ -99,7 +99,8 @@ window.addEventListener('storage', (e) => {
 
 function openSettings() {
   if (desktop) desktop.openSettings();
-  else window.open('/settings.html', 'sv-settings');
+  else if (!matchMedia('(any-pointer: fine)').matches) location.assign(`${import.meta.env.BASE_URL}settings.html`);
+  else window.open(`${import.meta.env.BASE_URL}settings.html`, 'sv-settings');
 }
 overlay.onOpenSettings = openSettings;
 
@@ -110,7 +111,8 @@ overlay.onStartAudio = async () => {
   try {
     await capture.start();
     overlay.setAudioActive(true);
-    if (mode === 'window') overlay.showToast('Listening to system audio');
+    if (mode === 'window') overlay.showToast(AudioCapture.usesMicrophone ? 'Listening through the microphone' : 'Listening to system audio');
+    keepAwake();
   } catch (err) {
     const e = err as Error;
     audioError = `${e.name}: ${e.message}`;
@@ -119,6 +121,26 @@ overlay.onStartAudio = async () => {
     if (e.name !== 'NotAllowedError') overlay.showToast(e.message, 5000);
   }
 };
+// Phones: keep the screen on while the sphere is listening.
+let wakeLock: WakeLockSentinel | null = null;
+function keepAwake() {
+  if (desktop || !('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+  navigator.wakeLock
+    .request('screen')
+    .then((lock) => {
+      wakeLock = lock;
+      lock.addEventListener('release', () => (wakeLock = null));
+    })
+    .catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (capture.active) keepAwake();
+});
+if (AudioCapture.usesMicrophone) {
+  const btn = document.getElementById('btn-audio');
+  if (btn) btn.textContent = 'Start (microphone)';
+}
+
 capture.onEnded = () => {
   overlay.setAudioActive(false);
   overlay.showToast('Audio sharing stopped');

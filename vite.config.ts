@@ -17,6 +17,8 @@ const server = {
 };
 
 export default defineConfig({
+  // "/" for the desktop app and dev; the GitHub Pages build sets VITE_BASE=/spotify-visualizer/.
+  base: process.env.VITE_BASE ?? '/',
   server,
   preview: server,
   build: {

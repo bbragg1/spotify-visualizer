@@ -306,3 +306,30 @@ body.mode-screensaver #track.empty {
 body.mode-screensaver #btn-settings {
   display: none;
 }
+
+/* ---------- phones (the iPhone web app): keep clear of the notch and home bar ---------- */
+
+@media (pointer: coarse) {
+  #hints {
+    display: none;
+  }
+  #track {
+    top: calc(16px + env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    right: 64px;
+  }
+  #actions {
+    bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+  #btn-settings {
+    top: calc(14px + env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+  }
+  html,
+  body {
+    overscroll-behavior: none;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

@@ -11,6 +11,9 @@ import { SpinController, type SpinCallbacks } from './interaction/spin';
 import type { VisualSettings } from './settings/store';
 import { SphereVisualizer } from './visualizers/sphere/SphereVisualizer';
 
+/** Vertical field of view in landscape; portrait widens it so the sphere fits the width. */
+const BASE_FOV = 45;
+
 export interface StageOptions {
   /** Camera distance; smaller = bigger sphere. */
   zoom?: number;
@@ -62,7 +65,7 @@ export class Stage {
     this.renderer.setClearColor(0x000000, 0);
     container.appendChild(this.renderer.domElement);
 
-    this.camera = new PerspectiveCamera(45, w / h, 0.1, 100);
+    this.camera = new PerspectiveCamera(BASE_FOV, w / h, 0.1, 100);
     this.camera.position.set(0, 0, options.zoom ?? 4.4);
 
     this.composer = new EffectComposer(this.renderer);
@@ -153,6 +156,8 @@ export class Stage {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
+    // Portrait (phones): fit the sphere to the width instead of the height.
+    this.camera.fov = w < h ? (2 * Math.atan(Math.tan((BASE_FOV * Math.PI) / 360) / (w / h)) * 180) / Math.PI : BASE_FOV;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);

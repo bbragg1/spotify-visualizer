@@ -1,6 +1,8 @@
 /**
- * Captures system audio (whatever Spotify is playing) via screen-share.
- * In Chrome/Edge on Windows: pick "Entire screen" and tick "Share system audio".
+ * Captures what's playing:
+ * - desktop app: system audio, directly;
+ * - desktop browsers: system audio via screen-share ("Share system audio");
+ * - phones/tablets (no screen-share): the microphone, i.e. music playing out loud.
  */
 export class AudioCapture {
   analyser: AnalyserNode | null = null;
@@ -16,11 +18,20 @@ export class AudioCapture {
     return this.ctx?.sampleRate ?? 48000;
   }
 
+  /** True where system audio can't be captured, so we listen with the microphone. */
+  static get usesMicrophone(): boolean {
+    if (window.desktop) return false;
+    const touchOnly = !matchMedia('(any-pointer: fine)').matches;
+    return touchOnly || !navigator.mediaDevices?.getDisplayMedia;
+  }
+
   async start(): Promise<void> {
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      throw new Error('This browser cannot capture system audio. Use Chrome or Edge on desktop.');
-    }
-    const stream = window.desktop ? await this.acquireDesktop() : await this.acquireBrowser();
+    if (!navigator.mediaDevices) throw new Error('Audio capture needs a secure (https) page.');
+    const stream = window.desktop
+      ? await this.acquireDesktop()
+      : AudioCapture.usesMicrophone
+        ? await this.acquireMicrophone()
+        : await this.acquireBrowser();
     const audioTracks = stream.getAudioTracks();
     if (audioTracks.length === 0) {
       stream.getTracks().forEach((t) => t.stop());
@@ -48,6 +59,13 @@ export class AudioCapture {
         }
       });
     }
+  }
+
+  /** Phones: listen to the room. Processing off, so music isn't filtered out as "noise". */
+  private acquireMicrophone(): Promise<MediaStream> {
+    return navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
   }
 
   /** Browser: the user picks a screen and ticks "Share system audio". */

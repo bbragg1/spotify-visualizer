@@ -87,6 +87,19 @@ When a new version is published, the app tells you on startup (and checks every 
 
 If you'd rather do it by hand, download the installer again from the link at the top and run it over the old version.
 
+## iPhone (and other phones)
+
+There's a web version you can put on your home screen like an app: **<https://bbragg1.github.io/spotify-visualizer/>**
+
+1. Open that link in **Safari**.
+2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
+3. Open **Sphere** from your home screen, tap **Connect Spotify** and log in.
+4. Tap **Start (microphone)** and allow microphone access.
+
+On a phone the sphere listens through the **microphone**, so it reacts to music playing out loud (speakers, a TV, the phone's own speaker). iPhones don't let any app hear what other apps are playing, so it can't react to music in headphones. Album colors work either way, since those come from Spotify. The screen stays on while it's listening. The ⚙ button opens the same settings as the desktop app, but settings and presets are saved separately on each device.
+
+Spotify still has to let your account in; see [Spotify access](#spotify-access).
+
 ## Uninstall
 
 Windows **Settings → Apps → Installed apps → Sphere Visualizer → Uninstall**.
@@ -111,7 +124,7 @@ The app uses a Spotify developer app in *development mode*, which only lets in a
 
 Needs Node.js 22+.
 
-1. Create an app at <https://developer.spotify.com/dashboard> (API: **Web API**) with the redirect URIs `http://127.0.0.1:5174/callback` (installed app) and `http://127.0.0.1:5173/callback` (development).
+1. Create an app at <https://developer.spotify.com/dashboard> (API: **Web API**) with the redirect URIs `http://127.0.0.1:5174/callback` (installed app), `http://127.0.0.1:5173/callback` (development) and `https://bbragg1.github.io/spotify-visualizer/callback` (web version).
 2. Copy `.env.example` to `.env` and set `VITE_SPOTIFY_CLIENT_ID` to the app's Client ID. It gets built into the installer. (Never use or commit the client secret; the app doesn't need it.)
 3. `npm install`
 4. `npm run desktop:build` → `release/SphereVisualizer-Setup.exe`
@@ -126,7 +139,13 @@ With the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`):
 npm run release -- 1.1.0 "What changed in this version"
 ```
 
-This bumps the version, builds the installer, commits and pushes, and publishes a GitHub release with the installer attached. Every installed copy offers the update on its next start. Version numbers must go up (1.0.0 → 1.0.1 → 1.1.0 …).
+This bumps the version, builds the installer, commits and pushes, publishes a GitHub release with the installer attached, and updates the web version. Every installed copy offers the update on its next start. Version numbers must go up (1.0.0 → 1.0.1 → 1.1.0 …).
+
+### The web version
+
+`npm run deploy-web` builds the web version and publishes it to GitHub Pages (the `gh-pages` branch). `npm run release` does this too. It needs:
+- `.env`, as above;
+- the redirect URI `https://bbragg1.github.io/spotify-visualizer/callback` on the Spotify app.
 
 ### Code map
 
