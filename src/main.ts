@@ -154,6 +154,8 @@ if (testArt) {
     })
     .catch((e) => overlay.showToast(`Could not read ${testArt}: ${(e as Error).message}`, 5000));
 }
+// ?glow=0.05: preview a glow level without saving it.
+if (params.has('glow')) stage.applySettings({ ...settings, glow: Number(params.get('glow')) });
 const testPull = Number(params.get('pull'));
 if (testPull) {
   // Pull the front of the sphere out toward the upper right, as if dragged.

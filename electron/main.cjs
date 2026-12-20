@@ -714,6 +714,48 @@ function selfTest(dir) {
           await new Promise((r) => setTimeout(r, 250));
         }
         await new Promise((r) => setTimeout(r, 500));
+        // Defaults + presets: drive the real buttons and read back the settings.
+        report.presetsTest = await settingsWin.webContents
+          .executeJavaScript(
+            `(async () => {
+              const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+              const get = () => JSON.parse(localStorage.getItem('sv.visual') || '{}');
+              const setSlider = (i, v) => {
+                const el = document.querySelectorAll('#look input[type=range]')[i];
+                el.value = String(v);
+                el.dispatchEvent(new Event('input'));
+              };
+              const out = {};
+              localStorage.removeItem('sv.presets');
+              localStorage.removeItem('sv.personalDefault');
+              const v0 = get();
+              out.pinnedBefore = v0.pinned;
+              setSlider(0, 0.2); // glow 20 %
+              await wait(50);
+              document.getElementById('save-default').click();
+              setSlider(0, 0.9);
+              await wait(50);
+              document.getElementById('reset-default').click();
+              await wait(50);
+              out.glowAfterResetToMyDefault = get().glow;
+              // Preset slot 1: name it, save, change something, load it back.
+              const row = document.querySelectorAll('.preset')[0];
+              row.querySelector('input').value = 'Chill';
+              row.querySelector('.save').click();
+              await wait(50);
+              setSlider(0, 0.75);
+              await wait(50);
+              document.querySelectorAll('.preset')[0].querySelector('.load').click();
+              await wait(50);
+              out.glowAfterLoadPreset = get().glow;
+              out.presetName = document.querySelectorAll('.preset')[0].querySelector('input').value;
+              out.slots = document.querySelectorAll('.preset').length;
+              out.pinnedAfter = get().pinned;
+              out.status = document.getElementById('status').textContent;
+              return out;
+            })()`,
+          )
+          .catch((e) => ({ error: String(e) }));
         report.settingsWidgetSize = await settingsWin.webContents
           .executeJavaScript('document.getElementById("widget-size-value").textContent')
           .catch(() => null);

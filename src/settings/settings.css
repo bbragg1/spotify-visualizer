@@ -139,14 +139,76 @@ footer {
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
-#reset {
-  padding: 8px 16px;
+footer .defaults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+footer .defaults button,
+.preset button {
+  padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.04);
 }
-#reset:hover {
+footer .defaults button:hover:not(:disabled),
+.preset button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.09);
+}
+#save-default {
+  border-color: rgba(63, 216, 255, 0.5);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #8a97ab;
+}
+#status {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+}
+
+/* ---------- presets ---------- */
+
+#presets {
+  display: grid;
+  gap: 6px;
+}
+.preset {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.preset .num {
+  width: 14px;
+  font-size: 11px;
+  color: #6d7a8e;
+  text-align: right;
+}
+.preset input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.preset.empty input {
+  color: #6d7a8e;
+}
+.preset button {
+  padding: 5px 11px;
+  font-size: 12px;
+}
+.preset .clear {
+  padding: 5px 8px;
 }
 
 /* ---------- preview ---------- */

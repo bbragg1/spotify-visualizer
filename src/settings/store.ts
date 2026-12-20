@@ -14,7 +14,7 @@ export interface VisualSettings {
   treble: number;
   beat: number;
   wobble: number;
-  /** Bloom glow multiplier. */
+  /** Glow slider, 0..1 (shown as 0–100 %); Stage maps it through a response curve. */
   glow: number;
   /** Overall sphere opacity, 0.1..1. */
   opacity: number;
@@ -59,7 +59,7 @@ export const RANGES: Record<
   treble: { min: 0, max: 2.5, step: 0.05 },
   beat: { min: 0, max: 2.5, step: 0.05 },
   wobble: { min: 0, max: 3, step: 0.05 },
-  glow: { min: 0, max: 1.5, step: 0.05 },
+  glow: { min: 0, max: 1, step: 0.01 },
   opacity: { min: 0.1, max: 1, step: 0.05 },
   lineWidth: { min: 0.5, max: 6, step: 0.1 },
   spinSpeed: { min: 0, max: 4, step: 0.05 },
@@ -70,13 +70,20 @@ export const RANGES: Record<
 const KEY = 'sv.visual';
 const listeners = new Set<(s: VisualSettings) => void>();
 
-export function loadSettings(): VisualSettings {
-  let stored: Partial<VisualSettings> = {};
+function readJson<T>(key: string, fallback: T): T {
   try {
-    stored = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback;
   } catch {
-    /* ignore corrupt value */
+    return fallback; // corrupt value
   }
+}
+
+export function loadSettings(): VisualSettings {
+  return sanitize(readJson<Partial<VisualSettings>>(KEY, {}));
+}
+
+/** Fill in missing values and clamp everything into range. */
+function sanitize(stored: Partial<VisualSettings>): VisualSettings {
   const s: VisualSettings = { ...DEFAULT_SETTINGS, ...stored };
   for (const [key, r] of Object.entries(RANGES) as [keyof typeof RANGES, (typeof RANGES)[keyof typeof RANGES]][]) {
     const v = Number(s[key]);
@@ -87,6 +94,67 @@ export function loadSettings(): VisualSettings {
   s.pinned = Boolean(s.pinned);
   if (s.style !== 'spiral' && s.style !== 'rings') s.style = DEFAULT_SETTINGS.style;
   return s;
+}
+
+// ---------- personal default and presets ----------
+// Both store the look/reactivity only: "pin in place" is left as it is when one
+// is applied.
+
+export type SphereLook = Omit<VisualSettings, 'pinned'>;
+export interface Preset {
+  name: string;
+  settings: SphereLook;
+}
+export const PRESET_SLOTS = 8;
+const PERSONAL_KEY = 'sv.personalDefault';
+const PRESETS_KEY = 'sv.presets';
+
+function lookOf(s: VisualSettings): SphereLook {
+  const { pinned: _pinned, ...look } = s;
+  return look;
+}
+
+/** Apply a saved look on top of the current settings (keeps "pin in place"). */
+export function applyLook(look: Partial<VisualSettings>): VisualSettings {
+  const current = loadSettings();
+  const s = sanitize({ ...look, pinned: current.pinned });
+  saveSettings(s);
+  return s;
+}
+
+export function loadPersonalDefault(): SphereLook | null {
+  const p = readJson<Partial<VisualSettings> | null>(PERSONAL_KEY, null);
+  return p ? lookOf(sanitize(p)) : null;
+}
+export function savePersonalDefault(s: VisualSettings): void {
+  localStorage.setItem(PERSONAL_KEY, JSON.stringify(lookOf(s)));
+}
+
+/** Always PRESET_SLOTS entries; null = empty slot. */
+export function loadPresets(): (Preset | null)[] {
+  const raw = readJson<unknown[]>(PRESETS_KEY, []);
+  return Array.from({ length: PRESET_SLOTS }, (_, i) => {
+    const p = (Array.isArray(raw) ? raw[i] : null) as Partial<Preset> | null;
+    if (!p || typeof p !== 'object' || !p.settings) return null;
+    return { name: String(p.name ?? '').slice(0, 40) || `Preset ${i + 1}`, settings: lookOf(sanitize(p.settings)) };
+  });
+}
+export function savePreset(slot: number, name: string, s: VisualSettings): void {
+  const all = loadPresets();
+  all[slot] = { name: name.trim().slice(0, 40) || `Preset ${slot + 1}`, settings: lookOf(s) };
+  localStorage.setItem(PRESETS_KEY, JSON.stringify(all));
+}
+export function renamePreset(slot: number, name: string): void {
+  const all = loadPresets();
+  const p = all[slot];
+  if (!p) return;
+  p.name = name.trim().slice(0, 40) || `Preset ${slot + 1}`;
+  localStorage.setItem(PRESETS_KEY, JSON.stringify(all));
+}
+export function clearPreset(slot: number): void {
+  const all = loadPresets();
+  all[slot] = null;
+  localStorage.setItem(PRESETS_KEY, JSON.stringify(all));
 }
 
 export function saveSettings(s: VisualSettings): void {

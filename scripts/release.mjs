@@ -17,8 +17,11 @@ const fail = (msg) => {
   console.error(`\n✖ ${msg}\n`);
   process.exit(1);
 };
-const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32', ...opts });
-const out = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', shell: process.platform === 'win32' }).trim();
+// git and gh are real executables: run them directly so arguments with spaces
+// stay intact. Only npm (npm.cmd on Windows) needs a shell.
+const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' });
+const out = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
+const npm = (args) => execFileSync(`npm ${args.join(' ')}`, { stdio: 'inherit', shell: true });
 
 if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) fail('Usage: npm run release -- <version like 1.1.0> "release notes"');
 if (!notes) fail('Add a short note about what changed, e.g. npm run release -- 1.1.0 "Bigger glow slider"');
@@ -51,7 +54,7 @@ if (existsSync('package-lock.json')) {
 }
 
 // 2. Build the installer first, so a broken build doesn't get committed/tagged.
-run('npm', ['run', 'desktop:build']);
+npm(['run', 'desktop:build']);
 const installer = 'release/SphereVisualizer-Setup.exe';
 if (!existsSync(installer)) fail(`Build finished but ${installer} wasn't found.`);
 

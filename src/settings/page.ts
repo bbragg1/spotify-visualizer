@@ -4,13 +4,19 @@ import { AudioCapture } from '../audio/capture';
 import { normalizePalette, PaletteTween } from '../color/palette';
 import { Stage } from '../stage';
 import {
+  applyLook,
+  clearPreset,
   DEFAULT_SETTINGS,
+  loadPersonalDefault,
+  loadPresets,
   loadSettings,
+  renamePreset,
+  savePersonalDefault,
+  savePreset,
   onSettingsChange,
   onSharedColorsChange,
   RANGES,
   readSharedColors,
-  saveSettings,
   updateSettings,
   type VisualSettings,
 } from './store';
@@ -110,7 +116,98 @@ const particles = $<HTMLInputElement>('particles');
 particles.addEventListener('change', () => updateSettings({ particles: particles.checked }));
 const pinned = $<HTMLInputElement>('pinned');
 pinned.addEventListener('change', () => updateSettings({ pinned: pinned.checked }));
-$('reset').addEventListener('click', () => saveSettings({ ...DEFAULT_SETTINGS }));
+// ---------- defaults ----------
+
+const status = $('status');
+let statusTimer: number | undefined;
+function say(msg: string) {
+  status.textContent = msg;
+  clearTimeout(statusTimer);
+  statusTimer = window.setTimeout(() => (status.textContent = ''), 3000);
+}
+const resetDefault = $<HTMLButtonElement>('reset-default');
+const refreshDefaultButton = () => {
+  resetDefault.disabled = !loadPersonalDefault();
+  resetDefault.title = resetDefault.disabled
+    ? 'Save your default first'
+    : 'Go back to the settings you saved as your default';
+};
+refreshDefaultButton();
+$('save-default').addEventListener('click', () => {
+  savePersonalDefault(loadSettings());
+  refreshDefaultButton();
+  say('Saved as your default.');
+});
+resetDefault.addEventListener('click', () => {
+  const d = loadPersonalDefault();
+  if (!d) return;
+  applyLook(d);
+  say('Back to your default.');
+});
+$('reset').addEventListener('click', () => {
+  if (!confirm('Restore the factory settings? Your saved default and presets are kept.')) return;
+  applyLook(DEFAULT_SETTINGS);
+  say('Factory settings restored.');
+});
+
+// ---------- presets ----------
+
+const presetHost = $('presets');
+function renderPresets() {
+  const presets = loadPresets();
+  presetHost.replaceChildren(
+    ...presets.map((p, i) => {
+      const row = document.createElement('div');
+      row.className = `preset${p ? '' : ' empty'}`;
+      row.innerHTML = `
+        <span class="num">${i + 1}</span>
+        <input type="text" maxlength="40" spellcheck="false" />
+        <button class="load" title="Load this preset">Load</button>
+        <button class="save" title="Save the current settings here">${p ? 'Overwrite' : 'Save'}</button>
+        <button class="clear" title="Delete this preset">✕</button>`;
+      const name = row.querySelector('input')!;
+      const load = row.querySelector<HTMLButtonElement>('.load')!;
+      const save = row.querySelector<HTMLButtonElement>('.save')!;
+      const clear = row.querySelector<HTMLButtonElement>('.clear')!;
+      name.value = p?.name ?? '';
+      name.placeholder = p ? `Preset ${i + 1}` : `Empty: type a name, then Save`;
+      load.disabled = !p;
+      clear.disabled = !p;
+      // Renaming a saved preset sticks as soon as you leave the box or press Enter.
+      name.addEventListener('change', () => {
+        if (p) renamePreset(i, name.value);
+      });
+      name.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') (p ? name.blur() : save.click());
+      });
+      load.addEventListener('click', () => {
+        const cur = loadPresets()[i];
+        if (!cur) return;
+        applyLook(cur.settings);
+        say(`Loaded "${cur.name}".`);
+      });
+      save.addEventListener('click', () => {
+        if (p && !confirm(`Overwrite "${p.name}" with the current settings?`)) return;
+        savePreset(i, name.value, loadSettings());
+        renderPresets();
+        say(`Saved to slot ${i + 1}.`);
+      });
+      clear.addEventListener('click', () => {
+        if (!p || !confirm(`Delete "${p.name}"?`)) return;
+        clearPreset(i);
+        renderPresets();
+        say(`Deleted "${p.name}".`);
+      });
+      return row;
+    }),
+  );
+}
+renderPresets();
+// Presets/default saved from another settings window.
+window.addEventListener('storage', (e) => {
+  if (e.key === 'sv.presets') renderPresets();
+  if (e.key === 'sv.personalDefault') refreshDefaultButton();
+});
 
 function showSettings(s: VisualSettings) {
   for (const [key, { input, value, fmt }] of inputs) {

@@ -96,7 +96,10 @@ export class Stage {
           vec4 lit = texture2D(tDiffuse, vUv);
           vec4 base = texture2D(tScene, vUv);
           float d = length(vUv * uRes - uCenter) / uRadius;
-          float keep = 1.0 - smoothstep(1.08, 1.45, d);
+          // Long, smooth falloff (flat start, flat end) so there's no visible ring
+          // where the glow ends.
+          float keep = 1.0 - smoothstep(0.95, 2.0, d);
+          keep *= keep;
           gl_FragColor = base + max(lit - base, 0.0) * keep;
         }`,
     });
@@ -117,8 +120,9 @@ export class Stage {
           varying vec2 vUv;
           void main() {
             vec3 c = clamp(texture2D(tDiffuse, vUv).rgb, 0.0, 1.0);
-            // Drop the faint far-out bloom haze so the background is truly clear.
-            c = max(c - 0.02, 0.0) / 0.98;
+            // Ease the faintest haze down to exactly zero (soft knee, no hard edge)
+            // so the background is truly clear.
+            c = c * c / (c + 0.012);
             // Widget: fade to fully transparent before the window edge (no visible square).
             c *= mix(1.0, 1.0 - smoothstep(0.46, 0.5, length(vUv - 0.5)), uEdgeFade);
             c *= uOpacity;
@@ -152,7 +156,9 @@ export class Stage {
     this.spin.idleSpeed = s.spinSpeed;
     this.spin.stretchiness = s.stretch;
     this.spin.canMove = !s.pinned;
-    this.glow = s.glow;
+    // Response curve: gentle at the low end (0 → a few % is subtle), the default
+    // (35 %) unchanged, up to about 1.7× at 100 %.
+    this.glow = 0.35 * (s.glow / 0.35) ** 1.5;
     this.finalPass.uniforms.uOpacity.value = s.opacity;
     this.beatGain = s.beat;
   }
