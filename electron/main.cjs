@@ -329,7 +329,7 @@ function openMainWindow() {
   mainWin = new BrowserWindow({
     width: 1200,
     height: 800,
-    backgroundColor: '#03050b',
+    backgroundColor: '#000000',
     autoHideMenuBar: true,
     icon: ICON,
     webPreferences: { preload: PRELOAD },
@@ -353,7 +353,7 @@ function openSettingsWindow() {
     minWidth: 760,
     minHeight: 520,
     title: 'Sphere Settings',
-    backgroundColor: '#03050b',
+    backgroundColor: '#000000',
     autoHideMenuBar: true,
     icon: ICON,
     webPreferences: { preload: PRELOAD },

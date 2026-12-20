@@ -11,7 +11,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #03050b;
+  background: #000;
   color: #dfe8f5;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
