@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sphere" />
+    <link rel="manifest" href="/spotify-visualizer/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/spotify-visualizer/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/spotify-visualizer/icons/icon-192.png" />
+    <title>Spotify Sphere Visualizer</title>
+    <script type="module" crossorigin src="/spotify-visualizer/assets/main-CfHTJTqo.js"></script>
+    <link rel="modulepreload" crossorigin href="/spotify-visualizer/assets/stage-BZQ1SPXD.js">
+    <link rel="stylesheet" crossorigin href="/spotify-visualizer/assets/main-D9JRAJqz.css">
+  </head>
+  <body class="audio-off">
+    <div id="app"></div>
+
+    <div id="hud">
+      <div id="track" class="empty">
+        <img id="art" alt="" />
+        <div class="meta">
+          <div id="title">Not connected</div>
+          <div id="artist">Connect Spotify to color the sphere</div>
+        </div>
+      </div>
+
+      <div id="setup" hidden>
+        <strong>Spotify isn't set up yet.</strong>
+        Create an app at <code>developer.spotify.com/dashboard</code>, add the redirect URI
+        <code id="redirect-uri"></code>, then put its Client ID in <code>.env</code> as
+        <code>VITE_SPOTIFY_CLIENT_ID</code> and restart <code>npm run dev</code>.
+      </div>
+
+      <div id="actions">
+        <button id="btn-connect" hidden>Connect Spotify</button>
+        <button id="btn-audio" class="primary">Start audio</button>
+        <button id="btn-mic-stop" class="subtle" hidden>Stop mic</button>
+        <button id="btn-logout" class="subtle" hidden>Disconnect</button>
+      </div>
+
+      <p id="mic-note" hidden>
+        The mic pauses music playing on this phone, so use it with music on a speaker, TV or another device.
+        Without it, the sphere still moves gently in your album's colors.
+      </p>
+
+      <div id="hints">
+        drag to stretch &amp; spin · double-tap play/pause · pull &amp; hold → ← ↑ ↓ music · <kbd>M</kbd> pin / move · <kbd>C</kbd> settings · <kbd>S</kbd> style · <kbd>D</kbd> meters ·
+        <kbd>[</kbd><kbd>]</kbd> sync · <kbd>F</kbd> fullscreen
+      </div>
+
+      <button id="btn-settings" class="icon" title="Settings (C)">⚙</button>
+      <canvas id="meters" width="300" height="186" hidden></canvas>
+    </div>
+
+    <!-- Desktop widget only: appears when hovering the sphere -->
+    <div id="widget-bar">
+      <div class="grip" title="Drag to move">⠿ move</div>
+      <button data-act="style" title="Switch style (S)">◐</button>
+      <button data-act="smaller" title="Smaller (or scroll)">−</button>
+      <button data-act="bigger" title="Bigger (or scroll)">+</button>
+      <button data-act="lock" title="Click-through: use your desktop through it (Ctrl+Alt+L to undo)">🔒</button>
+      <button data-act="settings" title="Settings">⚙</button>
+      <button data-act="window" title="Open full window">⤢</button>
+      <button data-act="hide" title="Hide widget (bring back from the tray)">✕</button>
+    </div>
+
+    <div id="song-card" aria-live="polite">
+      <img id="card-art" alt="" />
+      <div class="meta">
+        <div id="card-title"></div>
+        <div id="card-artist"></div>
+        <div class="card-bar"><span id="card-fill"></span></div>
+        <div id="card-time"></div>
+      </div>
+    </div>
+    <div id="toast"></div>
+
+  </body>
+</html>

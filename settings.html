@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sphere" />
+    <link rel="manifest" href="/spotify-visualizer/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/spotify-visualizer/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/spotify-visualizer/icons/icon-192.png" />
+    <title>Sphere Settings</title>
+    <script type="module" crossorigin src="/spotify-visualizer/assets/settings-DJVdGhIF.js"></script>
+    <link rel="modulepreload" crossorigin href="/spotify-visualizer/assets/stage-BZQ1SPXD.js">
+    <link rel="stylesheet" crossorigin href="/spotify-visualizer/assets/settings-aK7lb-aW.css">
+  </head>
+  <body class="settings-page">
+    <aside id="panel">
+      <a id="back" href="./" hidden>‹ Back to sphere</a>
+      <h1>Sphere settings</h1>
+      <p class="sub">Changes apply instantly everywhere the sphere is open.</p>
+
+      <section data-key="presets">
+        <h2>Presets</h2>
+        <div id="presets"></div>
+      </section>
+
+      <section data-key="reactivity">
+        <h2>Reactivity</h2>
+        <div id="reactivity"></div>
+      </section>
+
+      <section data-key="look">
+        <h2>Look</h2>
+        <div id="look"></div>
+        <div class="row">
+          <span class="label">Line style</span>
+          <div class="segmented" id="style">
+            <button data-style="spiral">Spiral</button>
+            <button data-style="rings">Rings</button>
+          </div>
+        </div>
+        <label class="row check">
+          <span class="label">Particles inside</span>
+          <input type="checkbox" id="particles" />
+        </label>
+        <label class="row check">
+          <span class="label"
+            >Pin in place<small>Stretch and spin it, but pulling won't move it, scrolling won't zoom or resize it, and the widget shows no toolbar.
+              Toggle anywhere with Ctrl+Alt+P (desktop) or M.</small
+            ></span
+          >
+          <input type="checkbox" id="pinned" />
+        </label>
+        <label class="row check">
+          <span class="label"
+            >Music gestures<small>Double-tap the sphere to play/pause. When pinned, pull and hold: → next,
+              ← restart (keep holding for the previous song), ↑ ↓ volume. Hold it still to see the song.</small
+            ></span
+          >
+          <input type="checkbox" id="music-gestures" />
+        </label>
+      </section>
+
+      <section id="desktop-section" data-key="desktop" hidden>
+        <h2>Desktop widget</h2>
+        <label class="row check">
+          <span class="label">Show corner widget</span>
+          <input type="checkbox" id="widget-on" />
+        </label>
+        <label class="row check">
+          <span class="label">
+            Click-through
+            <small>The widget can't be clicked, so you can use everything underneath it. Turn off here, from the
+              tray, or with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>.</small>
+          </span>
+          <input type="checkbox" id="locked" />
+        </label>
+        <label class="row slider">
+          <span class="label">Widget size<small>Or scroll over the sphere when it isn't pinned</small></span>
+          <span class="value" id="widget-size-value"></span>
+          <input type="range" id="widget-size" min="160" max="900" step="10" />
+        </label>
+        <div class="row">
+          <span class="label">Screensaver after</span>
+          <select id="screensaver"></select>
+        </div>
+      </section>
+
+      <footer>
+        <div class="defaults">
+          <button id="save-default" title="Use the current settings as your default">Save as my default</button>
+          <button id="reset-default" title="Go back to the settings you saved as your default">Reset to my default</button>
+          <button id="reset" title="Go back to the settings the app shipped with">Restore factory settings</button>
+        </div>
+        <p id="status" class="note" aria-live="polite"></p>
+      </footer>
+    </aside>
+
+    <main id="preview-wrap">
+      <div id="preview"></div>
+      <div id="preview-bar">
+        <span>Preview with</span>
+        <div class="segmented" id="source">
+          <button data-src="demo">Demo beat</button>
+          <button data-src="live">Live audio</button>
+        </div>
+      </div>
+      <p id="preview-hint">Drag the sphere to stretch it · when unpinned, keep pulling to move it · double-click to recenter</p>
+    </main>
+
+  </body>
+</html>
