@@ -263,13 +263,6 @@ section.collapsed > :not(h2) {
   flex: 1;
   min-width: 0;
 }
-#preview-bg {
-  --tint: rgba(63, 216, 255, 0.12);
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 48%, var(--tint) 0%, transparent 60%);
-  pointer-events: none;
-}
 #preview {
   position: absolute;
   inset: 0;

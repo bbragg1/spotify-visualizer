@@ -414,7 +414,6 @@ function frame(now: number) {
   time += dt;
   const audio = analysis.update(capture.analyser, capture.sampleRate, dt, time);
   palette.update(dt);
-  $('preview-bg').style.setProperty('--tint', palette.cssPrimary(0.1 + 0.1 * audio.energy));
   stage.render(audio, dt, time, palette);
   requestAnimationFrame(frame);
 }

@@ -81,7 +81,6 @@ const analysis = new AudioAnalysis();
 const syncDelay = new FrameDelay();
 syncDelay.delayMs = Number(localStorage.getItem('sv.syncDelay')) || 0;
 const overlay = new Overlay();
-const bg = document.getElementById('bg')!;
 document.getElementById('redirect-uri')!.textContent = redirectUri();
 
 function adjustSync(deltaMs: number) {
@@ -399,12 +398,10 @@ function frame(now: number) {
   palette.update(dt);
   stage.render(audio, dt, time, palette);
 
-  // Background tint follows the album color (CSS, so only a few times a second).
+  // Small debug surface for the desktop self-test (a few times a second).
   bgTimer -= dt;
   if (bgTimer <= 0) {
     bgTimer = 0.1;
-    bg.style.setProperty('--tint', palette.cssPrimary(0.08 + 0.1 * audio.energy));
-    // Small debug surface for the desktop self-test.
     (window as unknown as { __sv: object }).__sv = { mode, audioActive: capture.active, audioError, energy: audio.energy, moving: stage.spin.isMoving, activity: stage.activityLevel };
   }
 

@@ -1,5 +1,4 @@
 :root {
-  --tint: rgba(63, 216, 255, 0.12);
   color-scheme: dark;
 }
 
@@ -15,13 +14,6 @@ body {
   background: #03050b;
   color: #dfe8f5;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
-
-#bg {
-  position: fixed;
-  inset: 0;
-  background: radial-gradient(circle at 50% 50%, var(--tint) 0%, transparent 62%);
-  pointer-events: none;
 }
 
 #app,
@@ -218,7 +210,6 @@ body.mode-widget {
 html:has(body.mode-widget) {
   background: transparent;
 }
-body.mode-widget #bg,
 body.mode-widget #hud {
   display: none;
 }

@@ -361,14 +361,6 @@ export class PaletteTween {
     });
   }
 
-  /** The most prominent color as CSS rgba(), for the page background tint. */
-  cssPrimary(alpha: number): string {
-    let best = 0;
-    for (let i = 1; i < PALETTE_SLOTS; i++) if (this.curW[i] > this.curW[best]) best = i;
-    const [r, g, b] = oklabToSrgb(this.cur[best]).map((v) => Math.round(v * 255));
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-
   update(dt: number): void {
     if (!(dt > 0)) return;
     const k = 1 - Math.exp(-dt / this.seconds); // ~1.5 s to settle
