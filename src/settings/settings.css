@@ -1,0 +1,204 @@
+:root {
+  color-scheme: dark;
+  --accent: #3fd8ff;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #03050b;
+  color: #dfe8f5;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+body.settings-page {
+  display: flex;
+  overflow: hidden;
+}
+
+/* ---------- panel ---------- */
+
+#panel {
+  width: 380px;
+  flex: none;
+  height: 100%;
+  overflow-y: auto;
+  padding: 26px 26px 18px;
+  background: #080c16;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+.sub {
+  margin: 6px 0 18px;
+  font-size: 12.5px;
+  color: #7f90a8;
+}
+section {
+  padding: 14px 0 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+h2 {
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6f86a6;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+}
+.row.slider input {
+  grid-column: 1 / -1;
+}
+.label {
+  font-size: 14px;
+}
+.label small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #7385a0;
+}
+.value {
+  font-size: 12.5px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.row.check {
+  cursor: pointer;
+}
+
+input[type='range'] {
+  width: 100%;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+select {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #0f1524;
+  color: inherit;
+}
+kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}
+
+button {
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  cursor: pointer;
+}
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.segmented button {
+  padding: 5px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #9aabc2;
+}
+.segmented button.on {
+  background: rgba(63, 216, 255, 0.18);
+  color: #eaf8ff;
+  box-shadow: inset 0 0 0 1px rgba(63, 216, 255, 0.45);
+}
+
+footer {
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+#reset {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+}
+#reset:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* ---------- preview ---------- */
+
+#preview-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+#preview-bg {
+  --tint: rgba(63, 216, 255, 0.12);
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, var(--tint) 0%, transparent 60%);
+  pointer-events: none;
+}
+#preview {
+  position: absolute;
+  inset: 0;
+}
+#preview canvas {
+  display: block;
+}
+#preview-bar {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: #8193ac;
+}
+#preview-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: #5d6f88;
+  pointer-events: none;
+}
+
+/* "All reactivity" master slider, set apart from the individual ones. */
+.row.slider.master {
+  padding-bottom: 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.row.slider.master .label {
+  font-weight: 600;
+}

@@ -1,0 +1,339 @@
+import { Object3D, PerspectiveCamera, Plane, Quaternion, Ray, Raycaster, Sphere, Vector2, Vector3 } from 'three';
+
+const MAX_SPEED = 14; // rad/s
+const FRICTION = 0.55; // how quickly a flick eases back to the idle spin (1/s)
+const FOLLOW = 7; // how hard the grabbed point is pulled toward the cursor
+const MAX_STRETCH = 1.6; // safety cap (object-space units) when there's nowhere to move to
+const PINNED_MAX_STRETCH = 1.25; // pinned: lines reach toward the cursor up to here (stays inside the widget window)
+const SPRING_K = 190; // snap-back stiffness
+const SPRING_C = 9; // snap-back damping (low = more jiggle)
+// Pull the surface this far past the sphere (object-space units, radius = 1)
+// and it breaks loose: the sphere's center jumps to the cursor and follows it.
+// Up to that point the stretched lines reach right to the cursor.
+const DETACH_PULL = 1.1;
+const MOVE_EASE = 22; // how quickly the sphere catches up to the cursor once loose
+const HOLD_MS = 650; // alternatively: press-and-hold this long without moving
+const HOLD_SLOP_PX = 6;
+const MIN_ZOOM = 2.2;
+const MAX_ZOOM = 10;
+const IDLE_SPIN = new Vector3(0.04, 0.2, 0);
+
+export interface SpinCallbacks {
+  /** Replaces wheel-zoom (the widget resizes its window instead). */
+  onWheel?: (deltaY: number) => void;
+  /** Pulling past the stretch (or press-and-hold) started a move. */
+  onMoveStart?: () => void;
+  /** Offset from where the move started, in screen pixels (eased). */
+  onMove?: (dx: number, dy: number) => void;
+  onMoveEnd?: () => void;
+  onDoubleClick?: () => void;
+}
+
+type State = 'idle' | 'grab' | 'spin' | 'move';
+
+/**
+ * Click the sphere to grab its surface: the grabbed point is pulled toward the
+ * cursor, which spins the sphere, and whatever the rotation can't catch up
+ * with stretches the lines (springing back on release). Flick to throw it.
+ * Keep pulling past the stretch and it breaks loose and follows the cursor
+ * (moving the widget window / the sphere). Clicking off the sphere rotates.
+ */
+export class SpinController {
+  /** Multiplier for the slow idle spin (settings). */
+  idleSpeed = 1;
+  /** Multiplier for how far lines stretch (settings). */
+  stretchiness = 1;
+  /** False = pinned: pulling stretches and spins but never moves the sphere. */
+  canMove = true;
+  /** Grabbed surface direction and current pull, in the target's object space. */
+  readonly grabDir = new Vector3(0, 0, 1);
+  readonly grabPull = new Vector3();
+
+  private state: State = 'idle';
+  private pointerId = -1;
+  private downX = 0;
+  private downY = 0;
+  private lastX = 0;
+  private lastY = 0;
+  private lastT = 0;
+  private holdTimer: number | undefined;
+  private screenOffX = 0; // screenX - clientX, to convert projected points to screen px
+  private screenOffY = 0;
+  private anchorX = 0; // screen point that should end up under the cursor while moving
+  private anchorY = 0;
+  private readonly moveCur = new Vector2();
+  private readonly moveTarget = new Vector2();
+  private readonly ndc = new Vector2();
+  private readonly velocity = new Vector3(); // axis * rad/s, world space
+  private readonly pullVel = new Vector3();
+  private zoomTarget: number;
+
+  private readonly raycaster = new Raycaster();
+  private readonly q = new Quaternion();
+  private readonly qInv = new Quaternion();
+  private readonly axis = new Vector3();
+  private readonly instant = new Vector3();
+  private readonly center = new Vector3();
+  private readonly grabWorld = new Vector3();
+  private readonly cursorWorld = new Vector3();
+  private readonly pullWorld = new Vector3();
+  private readonly camDir = new Vector3();
+  private readonly plane = new Plane();
+  private readonly sphere = new Sphere();
+  private readonly hit = new Vector3();
+
+  constructor(
+    private readonly el: HTMLElement,
+    private readonly target: Object3D,
+    private readonly camera: PerspectiveCamera,
+    private readonly callbacks: SpinCallbacks = {},
+  ) {
+    this.velocity.copy(IDLE_SPIN);
+    this.zoomTarget = camera.position.z;
+    el.style.touchAction = 'none';
+    el.style.cursor = 'grab';
+    el.addEventListener('pointerdown', this.onDown);
+    el.addEventListener('pointermove', this.onMove);
+    el.addEventListener('pointerup', this.onUp);
+    el.addEventListener('pointercancel', this.onUp);
+    el.addEventListener('wheel', this.onWheel, { passive: false });
+    el.addEventListener('dblclick', this.onDblClick);
+  }
+
+  get isDragging(): boolean {
+    return this.state !== 'idle';
+  }
+
+  get isMoving(): boolean {
+    return this.state === 'move';
+  }
+
+  /** Change the zoom level (camera distance) without animating. */
+  setZoom(z: number): void {
+    this.zoomTarget = z;
+    this.camera.position.z = z;
+  }
+
+  /** Switch to moving; (anchorX, anchorY) is the screen point that should follow the cursor. */
+  private startMove(anchorX: number, anchorY: number) {
+    clearTimeout(this.holdTimer);
+    this.state = 'move';
+    this.el.style.cursor = 'move';
+    this.anchorX = anchorX;
+    this.anchorY = anchorY;
+    this.moveCur.set(0, 0);
+    this.moveTarget.set(this.lastX - anchorX, this.lastY - anchorY);
+    this.pullVel.set(0, 0, 0); // the stretch springs back as it pops loose
+    this.callbacks.onMoveStart?.();
+  }
+
+  /** Test hook: hold the surface stretched by a fixed object-space pull. */
+  holdPull(pull: Vector3): void {
+    this.grabPull.copy(pull);
+    this.pullVel.set(0, 0, 0);
+  }
+
+  private rotate(axis: Vector3, angle: number) {
+    this.q.setFromAxisAngle(axis, angle);
+    this.target.quaternion.premultiply(this.q);
+  }
+
+  private setNdc(e: PointerEvent) {
+    const r = this.el.getBoundingClientRect();
+    this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  }
+
+  /** Where the pointer ray hits the (undisplaced) sphere, or null. */
+  private raycastSphere(): Vector3 | null {
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    this.target.getWorldPosition(this.sphere.center);
+    this.sphere.radius = this.target.getWorldScale(this.instant).x * 1.02;
+    return (this.raycaster.ray as Ray).intersectSphere(this.sphere, this.hit);
+  }
+
+  private onDown = (e: PointerEvent) => {
+    if (this.state !== 'idle' || e.button !== 0) return;
+    this.pointerId = e.pointerId;
+    this.el.setPointerCapture(e.pointerId);
+    this.el.style.cursor = 'grabbing';
+    this.downX = this.lastX = e.screenX;
+    this.downY = this.lastY = e.screenY;
+    this.lastT = performance.now();
+    this.screenOffX = e.screenX - e.clientX;
+    this.screenOffY = e.screenY - e.clientY;
+    this.setNdc(e);
+
+    const hit = this.raycastSphere();
+    if (hit) {
+      this.state = 'grab';
+      this.grabDir.copy(this.target.worldToLocal(hit.clone())).normalize();
+      this.grabPull.set(0, 0, 0);
+      this.pullVel.set(0, 0, 0);
+    } else {
+      this.state = 'spin';
+    }
+    this.velocity.set(0, 0, 0); // grabbing stops the spin
+
+    clearTimeout(this.holdTimer);
+    if (this.callbacks.onMove && this.canMove) {
+      this.holdTimer = window.setTimeout(() => {
+        if (this.state !== 'idle') this.startMove(this.lastX, this.lastY);
+      }, HOLD_MS);
+    }
+  };
+
+  private onMove = (e: PointerEvent) => {
+    if (this.state === 'idle' || e.pointerId !== this.pointerId) return;
+    const now = performance.now();
+    if (Math.hypot(e.screenX - this.downX, e.screenY - this.downY) > HOLD_SLOP_PX) clearTimeout(this.holdTimer);
+    this.screenOffX = e.screenX - e.clientX;
+    this.screenOffY = e.screenY - e.clientY;
+    this.setNdc(e);
+
+    if (this.state === 'move') {
+      this.moveTarget.set(e.screenX - this.anchorX, e.screenY - this.anchorY);
+    } else if (this.state === 'spin') {
+      // Off-sphere drag: plain screen-space rotation.
+      const dx = e.screenX - this.lastX;
+      const dy = e.screenY - this.lastY;
+      const dt = Math.max((now - this.lastT) / 1000, 1 / 240);
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0) {
+        const angle = (dist / this.el.clientHeight) * Math.PI * 1.3;
+        this.axis.set(dy, dx, 0).normalize();
+        this.rotate(this.axis, angle);
+        this.instant.copy(this.axis).multiplyScalar(angle / dt);
+        this.velocity.lerp(this.instant, 0.45);
+      }
+    }
+    this.lastX = e.screenX;
+    this.lastY = e.screenY;
+    this.lastT = now;
+  };
+
+  private onUp = (e: PointerEvent) => {
+    if (e.pointerId !== this.pointerId) return;
+    clearTimeout(this.holdTimer);
+    const was = this.state;
+    this.state = 'idle';
+    this.pointerId = -1;
+    this.el.style.cursor = 'grab';
+    if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
+
+    if (was === 'move') {
+      this.velocity.copy(IDLE_SPIN).multiplyScalar(this.idleSpeed);
+      this.callbacks.onMove?.(this.moveTarget.x, this.moveTarget.y); // land exactly under the cursor
+      this.callbacks.onMoveEnd?.();
+      return;
+    }
+    // Held still before letting go -> no flick.
+    if (performance.now() - this.lastT > 90 && was === 'spin') this.velocity.set(0, 0, 0);
+    if (this.velocity.length() > MAX_SPEED) this.velocity.setLength(MAX_SPEED);
+  };
+
+  private onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    if (this.callbacks.onWheel) {
+      this.callbacks.onWheel(e.deltaY);
+      return;
+    }
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoomTarget * (1 + e.deltaY * 0.0012)));
+  };
+
+  private onDblClick = () => this.callbacks.onDoubleClick?.();
+
+  update(dt: number): void {
+    dt = Math.min(Math.max(dt, 0), 0.05);
+    if (dt === 0) return;
+    if (this.state === 'move') {
+      // Ease toward the cursor, so breaking loose zips over rather than jumps.
+      const before = this.moveCur.clone();
+      this.moveCur.lerp(this.moveTarget, 1 - Math.exp(-dt * MOVE_EASE));
+      if (before.distanceToSquared(this.moveCur) > 0.01) this.callbacks.onMove?.(this.moveCur.x, this.moveCur.y);
+    }
+    if (this.state === 'grab') {
+      this.updateGrab(dt);
+    } else {
+      // Stretch springs back with a little jiggle.
+      this.pullVel.addScaledVector(this.grabPull, -SPRING_K * dt).multiplyScalar(Math.exp(-SPRING_C * dt));
+      this.grabPull.addScaledVector(this.pullVel, dt);
+      if (this.grabPull.lengthSq() < 1e-8 && this.pullVel.lengthSq() < 1e-6) {
+        this.grabPull.set(0, 0, 0);
+        this.pullVel.set(0, 0, 0);
+      }
+    }
+
+    if (this.state === 'idle' || this.state === 'move') {
+      // Momentum decays toward the slow idle spin.
+      this.instant.copy(IDLE_SPIN).multiplyScalar(this.idleSpeed);
+      this.velocity.lerp(this.instant, 1 - Math.exp(-dt * FRICTION));
+    }
+    if (this.state !== 'spin') {
+      const speed = this.velocity.length();
+      if (speed > 1e-5 && this.state !== 'grab') {
+        this.axis.copy(this.velocity).divideScalar(speed);
+        this.rotate(this.axis, speed * dt);
+      }
+    }
+
+    const z = this.camera.position.z;
+    this.camera.position.z = z + (this.zoomTarget - z) * (1 - Math.exp(-dt * 8));
+  }
+
+  private updateGrab(dt: number) {
+    // Grabbed point in world space, and the cursor on a camera-facing plane through it.
+    this.target.getWorldPosition(this.center);
+    this.grabWorld.copy(this.grabDir);
+    this.target.localToWorld(this.grabWorld);
+    this.camera.getWorldDirection(this.camDir).negate();
+    this.plane.setFromNormalAndCoplanarPoint(this.camDir, this.grabWorld);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    if (!this.raycaster.ray.intersectPlane(this.plane, this.cursorWorld)) return;
+    this.pullWorld.subVectors(this.cursorWorld, this.grabWorld);
+
+    // Pulled past the threshold: break loose. The sphere's center is the
+    // handle, so the whole sphere zips over and settles under the cursor.
+    const scale = this.target.getWorldScale(this.hit).x;
+    if (this.callbacks.onMove && this.canMove && this.pullWorld.length() / scale > DETACH_PULL) {
+      const p = this.hit.copy(this.center).project(this.camera);
+      const r = this.el.getBoundingClientRect();
+      this.startMove(
+        r.left + ((p.x + 1) / 2) * r.width + this.screenOffX,
+        r.top + ((1 - p.y) / 2) * r.height + this.screenOffY,
+      );
+      return;
+    }
+
+    // Spin so the grabbed point chases the cursor: ω = r × pull.
+    this.instant.subVectors(this.grabWorld, this.center);
+    const r2 = Math.max(this.instant.lengthSq(), 1e-4);
+    this.velocity.crossVectors(this.instant, this.pullWorld).multiplyScalar(FOLLOW / r2);
+    if (this.velocity.length() > MAX_SPEED) this.velocity.setLength(MAX_SPEED);
+    const speed = this.velocity.length();
+    if (speed > 1e-5) {
+      this.axis.copy(this.velocity).divideScalar(speed);
+      this.rotate(this.axis, speed * dt);
+    }
+
+    // What's left over stretches the surface so the grabbed lines reach the
+    // cursor (object space; capped only as a safety net).
+    this.target.getWorldQuaternion(this.qInv).invert();
+    this.instant.copy(this.pullWorld).applyQuaternion(this.qInv).divideScalar(scale);
+    const len = this.instant.length();
+    const cap = this.canMove ? MAX_STRETCH : PINNED_MAX_STRETCH;
+    if (len > 1e-6) this.instant.multiplyScalar(Math.min(len * this.stretchiness, cap) / len);
+    this.grabPull.lerp(this.instant, 1 - Math.exp(-dt * 40));
+    // Release velocity for the spring = how the stretch was moving.
+    this.pullVel.set(0, 0, 0);
+  }
+
+  dispose(): void {
+    clearTimeout(this.holdTimer);
+    this.el.removeEventListener('pointerdown', this.onDown);
+    this.el.removeEventListener('pointermove', this.onMove);
+    this.el.removeEventListener('pointerup', this.onUp);
+    this.el.removeEventListener('pointercancel', this.onUp);
+    this.el.removeEventListener('wheel', this.onWheel);
+    this.el.removeEventListener('dblclick', this.onDblClick);
+  }
+}

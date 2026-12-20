@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spotify Sphere Visualizer</title>
+  </head>
+  <body class="audio-off">
+    <div id="bg"></div>
+    <div id="app"></div>
+
+    <div id="hud">
+      <div id="track" class="empty">
+        <img id="art" alt="" />
+        <div class="meta">
+          <div id="title">Not connected</div>
+          <div id="artist">Connect Spotify to color the sphere</div>
+        </div>
+      </div>
+
+      <div id="setup" hidden>
+        <strong>Spotify isn't set up yet.</strong>
+        Create an app at <code>developer.spotify.com/dashboard</code>, add the redirect URI
+        <code id="redirect-uri"></code>, then put its Client ID in <code>.env</code> as
+        <code>VITE_SPOTIFY_CLIENT_ID</code> and restart <code>npm run dev</code>.
+      </div>
+
+      <div id="actions">
+        <button id="btn-connect" hidden>Connect Spotify</button>
+        <button id="btn-audio" class="primary">Start audio</button>
+        <button id="btn-logout" class="subtle" hidden>Disconnect</button>
+      </div>
+
+      <div id="hints">
+        drag to stretch &amp; spin · <kbd>M</kbd> pin / move · <kbd>C</kbd> settings · <kbd>S</kbd> style · <kbd>D</kbd> meters ·
+        <kbd>[</kbd><kbd>]</kbd> sync · <kbd>F</kbd> fullscreen
+      </div>
+
+      <button id="btn-settings" class="icon" title="Settings (C)">⚙</button>
+      <canvas id="meters" width="300" height="186" hidden></canvas>
+    </div>
+
+    <!-- Desktop widget only: appears when hovering the sphere -->
+    <div id="widget-bar">
+      <div class="grip" title="Drag to move">⠿ move</div>
+      <button data-act="style" title="Switch style (S)">◐</button>
+      <button data-act="smaller" title="Smaller (or scroll)">−</button>
+      <button data-act="bigger" title="Bigger (or scroll)">+</button>
+      <button data-act="lock" title="Click-through: use your desktop through it (Ctrl+Alt+L to undo)">🔒</button>
+      <button data-act="settings" title="Settings">⚙</button>
+      <button data-act="window" title="Open full window">⤢</button>
+      <button data-act="hide" title="Hide widget (bring back from the tray)">✕</button>
+    </div>
+
+    <div id="toast"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
