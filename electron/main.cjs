@@ -599,6 +599,14 @@ function selfTest(dir) {
         report.center = px(Math.floor(width / 2), Math.floor(height / 2));
         report.widgetState = JSON.parse(await widget.webContents.executeJavaScript('JSON.stringify(window.__sv || {})'));
 
+        // Widget at low and default glow, to measure how far visible pixels reach.
+        for (const g of [0.03, 0.35]) {
+          await widget.webContents.executeJavaScript(`window.__svUpdate({ glow: ${g} })`);
+          await new Promise((r) => setTimeout(r, 1200));
+          fs.writeFileSync(path.join(dir, `widget-glow${g}.png`), (await widget.webContents.capturePage()).toPNG());
+        }
+        report.widgetRadiusPx = await widget.webContents.executeJavaScript('window.__svRadius ? window.__svRadius() : null');
+
         // Resize: smaller then back (sphere size, window = size × WIDGET_PAD).
         const s0 = settings.widgetSize;
         await widget.webContents.executeJavaScript('window.desktop.resizeWidget(-60)');

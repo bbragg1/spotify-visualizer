@@ -72,7 +72,8 @@ function togglePinned() {
   overlay.showToast(s.pinned ? 'Pinned in place' : 'Free to move: pull past the stretch to move it', 1800);
 }
 desktop?.onTogglePin(togglePinned);
-// Test hook for the desktop self-test.
+// Test hooks for the desktop self-test.
+(window as unknown as { __svRadius: () => number }).__svRadius = () => stage.sphereRadiusPx(1);
 (window as unknown as { __svUpdate: typeof updateSettings }).__svUpdate = updateSettings;
 
 const palette = new PaletteTween(DEFAULT_PALETTE);

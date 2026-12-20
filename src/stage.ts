@@ -81,6 +81,10 @@ export class Stage {
         uCenter: { value: new Vector2() }, // drawing-buffer px
         uRadius: { value: 100 }, // drawing-buffer px
         uRes: { value: new Vector2(1, 1) },
+        // Widget (drawn over the desktop): faint glow shows up as a tint on light
+        // backgrounds, so there it ends sooner and its faint tail is squashed.
+        uFadeEnd: { value: options.edgeFade ? 1.6 : 2.0 },
+        uKnee: { value: options.edgeFade ? 0.08 : 0.0 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -91,6 +95,8 @@ export class Stage {
         uniform vec2 uCenter;
         uniform float uRadius;
         uniform vec2 uRes;
+        uniform float uFadeEnd;
+        uniform float uKnee;
         varying vec2 vUv;
         void main() {
           vec4 lit = texture2D(tDiffuse, vUv);
@@ -98,9 +104,12 @@ export class Stage {
           float d = length(vUv * uRes - uCenter) / uRadius;
           // Long, smooth falloff (flat start, flat end) so there's no visible ring
           // where the glow ends.
-          float keep = 1.0 - smoothstep(0.95, 2.0, d);
+          float keep = 1.0 - smoothstep(0.95, uFadeEnd, d);
           keep *= keep;
-          gl_FragColor = base + max(lit - base, 0.0) * keep;
+          vec4 glow = max(lit - base, 0.0) * keep;
+          // Soft knee: the faintest glow eases to zero instead of lingering.
+          glow = glow * glow / (glow + uKnee + 1e-6);
+          gl_FragColor = base + glow;
         }`,
     });
     this.glowMask.uniforms.tScene.value = sceneCopy.renderTarget.texture;
